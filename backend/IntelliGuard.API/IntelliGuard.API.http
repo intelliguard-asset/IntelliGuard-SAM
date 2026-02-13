@@ -1,0 +1,6 @@
+@IntelliGuard.API_HostAddress = http://localhost:5236
+
+GET {{IntelliGuard.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
