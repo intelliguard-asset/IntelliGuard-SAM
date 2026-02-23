@@ -2,16 +2,24 @@
 
 IntelliGuard Smart Asset Manager - Backend API
 
-## Setup
+## Local Development Setup
 
-1. Install PostgreSQL and create a database named `intelliguard`
-2. Update connection string in `IntelliGuard.API/appsettings.Development.json`
-3. Run migrations:
+1. **Prerequisites:**
+   - .NET 10 SDK installed
+   - PostgreSQL 18+ running (local or cloud)
+   - Database named `intelliguard` created
+
+2. **Configure Database Connection:**
+   - Update `IntelliGuard.API/appsettings.Development.json`
+   - Set your PostgreSQL connection string
+
+3. **Run Migrations:**
 ```cmd
 cd IntelliGuard.API
 dotnet ef database update
 ```
-4. Run the API:
+
+4. **Start the API:**
 ```cmd
 dotnet run
 ```
@@ -37,12 +45,12 @@ The API will start on `http://localhost:5236`
 
 ## Sample Data
 
-The database is seeded with:
+The database is automatically seeded with:
 - 3 users (admin_01, staff_johnd, staff_johns)
 - 2 assets (MacBook Pro, Dell XPS)
-- Default password for all users: `Admin123!` or `Staff123!`
+- Default passwords: `Admin123!` (admin) or `Staff123!` (staff)
 
-## Testing
+## Testing Locally
 
 Test the health endpoint:
 ```cmd
@@ -53,3 +61,11 @@ Get all assets:
 ```cmd
 curl http://localhost:5236/api/assets
 ```
+
+## Team Testing
+
+For team members to test:
+1. Pull the latest `dev` branch
+2. Update connection string to point to the shared cloud database
+3. Run `dotnet run` in IntelliGuard.API folder
+4. Test endpoints at `http://localhost:5236`
