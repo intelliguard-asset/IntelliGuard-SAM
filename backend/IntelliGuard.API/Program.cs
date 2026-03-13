@@ -1,12 +1,48 @@
+using System.Text;
 using IntelliGuard.API.Data;
 using IntelliGuard.API.Endpoints;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+// JWT Authentication
+var jwtSecretKey = builder.Configuration["Jwt:SecretKey"]
+    ?? throw new InvalidOperationException("JWT SecretKey is not configured. Set Jwt:SecretKey in appsettings.");
+var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "IntelliGuard.API";
+var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "IntelliGuard.Clients";
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtIssuer,
+            ValidAudience = jwtAudience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecretKey))
+        };
+    });
+builder.Services.AddAuthorization();
+
+// CORS - Allow mobile app and web dashboard during development
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("DevPolicy", policy =>
+    {
+        policy.AllowAnyOrigin()
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -26,7 +62,10 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+app.UseCors("DevPolicy");
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Test endpoint for connectivity verification
 app.MapGet("/api/health", async (ApplicationDbContext db) =>
@@ -59,7 +98,9 @@ app.MapGet("/api/health", async (ApplicationDbContext db) =>
 .WithOpenApi();
 
 // Map API endpoints
+app.MapAuthEndpoints();
 app.MapAssetEndpoints();
 app.MapAgentEndpoints();
 
 app.Run();
+

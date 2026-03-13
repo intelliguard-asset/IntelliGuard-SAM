@@ -8,7 +8,7 @@ public static class AgentEndpoints
 {
     public static void MapAgentEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/api/agents").WithTags("Agents");
+        var group = app.MapGroup("/api/agents").WithTags("Agents").RequireAuthorization();
 
         // GET /api/agents/{agentId}/commands - Agent polls for pending commands
         group.MapGet("/{agentId}/commands", async (int agentId, ApplicationDbContext db) =>
