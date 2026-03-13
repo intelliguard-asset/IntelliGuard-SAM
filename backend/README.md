@@ -153,7 +153,7 @@ The database is automatically seeded on first run with:
 
 ## For Team Members
 
-1. Pull the latest `dev` branch
+1. Pull the latest `main` branch
 2. Make sure Docker is running and `sam_postgres` container is started
 3. Run `dotnet ef database update` in `IntelliGuard.API` folder
 4. Run `dotnet run`
