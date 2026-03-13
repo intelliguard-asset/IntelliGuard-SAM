@@ -218,7 +218,8 @@ public static class AssetEndpoints
             });
         })
         .WithName("MarkAssetStolen")
-        .WithOpenApi();
+        .WithOpenApi()
+        .RequireAuthorization();
     }
 }
 
