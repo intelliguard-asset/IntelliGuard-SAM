@@ -32,7 +32,8 @@ public static class AgentEndpoints
                 {
                     c.CommandId,
                     c.CommandList,
-                    c.CreatedAt
+                    c.CreatedAt,
+                    c.IsExecuted
                 })
                 .ToList();
 
