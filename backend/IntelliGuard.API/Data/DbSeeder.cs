@@ -100,5 +100,36 @@ public static class DbSeeder
 
         await context.AuditLogs.AddRangeAsync(auditLogs);
         await context.SaveChangesAsync();
-    }
+
+        //seed WindowsAgent
+        var agent = new List<WindowsAgent>
+        {
+            new WindowsAgent
+            {
+                AgentId = 1,
+                AssetId = 1002,
+                LastCheckIn = DateTime.UtcNow,
+                Status = "Online",
+                Task = null
+            }
+        };
+        await context.WindowsAgents.AddRangeAsync(agent);
+        await context.SaveChangesAsync();
+
+        // seed commands
+        var commands = new List<Command>
+        {
+            new Command
+            {
+                CommandId = 1,
+                CommandList = "Mark as stolen" ,
+                AgentId = 1,
+                CreatedAt = DateTime.UtcNow,
+                IsExecuted = false,
+
+            }
+        }; 
+        await context.Commands.AddRangeAsync(commands);
+        await context.SaveChangesAsync();
+    }   
 }
