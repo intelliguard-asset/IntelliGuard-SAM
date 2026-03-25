@@ -171,4 +171,13 @@ The database is automatically seeded on first run with:
 - Send heartbeat: `POST /api/agents/{agentId}/heartbeat` with token
 
 ### AI/OCR Service (Daniel)
-- Invoice endpoints coming soon
+- Use `POST /api/auth/login` (with a system/admin account credentials) to get a JWT token.
+- Send OCR data to `POST /api/invoices` with `Authorization: Bearer <token>`.
+- **Payload format:**
+  ```json
+  {
+    "enterpriseName": "Vendor Name",
+    "totalAmount": 123.45,
+    "imageUrl": "https://storage.domain/image.jpg"
+  }
+  ```
