@@ -2,27 +2,18 @@
 
 
 
-IntelliGuard Windows Agent
+**IntelliGuard Windows Agent**
 
 Overview
 
 
 
 The Windows Agent is the client-side component of the IntelliGuard Smart Asset Manager system. Its job is to continuously communicate with the backend API, monitor for commands, and execute them on the device.
-
-
-
 This prototype focuses on proving the full command lifecycle from backend to agent and back.
 
-
-
-What It Does
-
-
-
+**What It Does
+**
 The agent runs in a loop and performs the following:
-
-
 
 Authenticates with the backend using JWT
 
@@ -88,7 +79,9 @@ Agent marks command as completed
 
 Backend updates audit logs
 
-Project Structure
+
+
+**Project Structure**
 
 IntelliGuard.WindowsAgent
 
@@ -108,7 +101,9 @@ IntelliGuard.WindowsAgent
 
 &#x20;   └── CommandDto.cs
 
-Running the Agent
+
+
+**Running the Agent**
 
 Prerequisites
 
@@ -116,7 +111,8 @@ Prerequisites
 
 Backend API running (server VM)
 
-Steps
+
+**Steps**
 
 Start the backend API:
 
@@ -130,7 +126,8 @@ Run the agent:
 
 dotnet run
 
-Sample Output
+
+**Sample Output**
 
 Windows Agent started...
 
@@ -150,7 +147,9 @@ Command marked as completed.
 
 Waiting 5 seconds...
 
-Notes
+
+
+**Notes**
 
 Commands are processed one at a time (prototype behavior)
 
@@ -160,7 +159,9 @@ Agent runs continuously using a timed loop
 
 Authentication is handled using JWT tokens
 
-Future Improvements
+
+
+**Future Improvements**
 
 Convert Console App → Windows Service
 
@@ -172,9 +173,8 @@ Improve command queue handling
 
 Enhance logging and monitoring
 
-Summary
 
-
+**Summary**
 
 This Windows Agent prototype demonstrates a command-driven architecture where backend events trigger actions on a client device through a secure and continuous communication loop.
 
