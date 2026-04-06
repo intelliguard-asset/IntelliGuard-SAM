@@ -1,0 +1,88 @@
+@IntelliGuard.API_HostAddress = http://localhost:5236
+
+### Health Check
+GET {{IntelliGuard.API_HostAddress}}/api/health
+Accept: application/json
+
+###
+
+### Login (Admin)
+POST {{IntelliGuard.API_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin_01",
+  "password": "Admin123!"
+}
+
+###
+
+### Login (Staff)
+POST {{IntelliGuard.API_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "staff_johnd",
+  "password": "Staff123!"
+}
+
+###
+
+### Get All Assets (no auth required)
+GET {{IntelliGuard.API_HostAddress}}/api/assets
+Accept: application/json
+
+###
+
+### Get Asset by ID (no auth required)
+GET {{IntelliGuard.API_HostAddress}}/api/assets/1001
+Accept: application/json
+
+###
+
+### Create Asset (no auth required)
+POST {{IntelliGuard.API_HostAddress}}/api/assets
+Content-Type: application/json
+
+{
+  "serialNumber": "SN-2024-003",
+  "modelName": "HP EliteBook 850"
+}
+
+###
+
+### Mark Asset Stolen (requires JWT token)
+# Replace <token> with the token from the login response
+PUT {{IntelliGuard.API_HostAddress}}/api/assets/1001/mark-stolen
+Authorization: Bearer <token>
+
+###
+
+### ------------------------------------------------------------------
+### INVOICE API TESTS
+### ------------------------------------------------------------------
+
+### List all invoices (requires token)
+GET {{IntelliGuard.API_HostAddress}}/api/invoices
+Authorization: Bearer <token>
+
+###
+
+### Create new invoice from OCR (requires token)
+POST {{IntelliGuard.API_HostAddress}}/api/invoices
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "enterpriseName": "TechSupply Co.",
+  "totalAmount": 1499.99,
+  "imageUrl": "https://storage.intelliguard.com/invoices/inv-12345.jpg"
+}
+
+###
+
+### Verify invoice (requires token)
+PUT {{IntelliGuard.API_HostAddress}}/api/invoices/1/verify
+Authorization: Bearer <token>
+
+###
