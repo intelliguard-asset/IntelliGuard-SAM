@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using IntelliGuard.API.Data;
+using IntelliGuard.API.Extensions;
 using IntelliGuard.API.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,9 +10,10 @@ public static class InvoiceEndpoints
 {
     public static void MapInvoiceEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/api/invoices").WithTags("Invoices").RequireAuthorization();
+        var group = app.MapGroup("/api/invoices")
+            .WithTags("Invoices")
+            .RequireAuthorization();
 
-        // GET /api/invoices - List all invoices
         group.MapGet("/", async (ApplicationDbContext db) =>
         {
             var invoices = await db.Invoices
@@ -31,10 +33,8 @@ public static class InvoiceEndpoints
 
             return Results.Ok(invoices);
         })
-        .WithName("GetAllInvoices")
-        .WithOpenApi();
+        .WithName("GetAllInvoices");
 
-        // GET /api/invoices/{id} - Get invoice by ID
         group.MapGet("/{id}", async (int id, ApplicationDbContext db) =>
         {
             var invoice = await db.Invoices
@@ -52,23 +52,14 @@ public static class InvoiceEndpoints
                 invoice.ImageUrl,
                 invoice.ProcessedDate,
                 invoice.IsVerified,
+                invoice.UserId,
                 ProcessedBy = invoice.User != null ? invoice.User.FullName : null
             });
         })
-        .WithName("GetInvoiceById")
-        .WithOpenApi();
+        .WithName("GetInvoiceById");
 
-        // POST /api/invoices - Create new invoice (from AI OCR service)
         group.MapPost("/", async (CreateInvoiceRequest request, ApplicationDbContext db, ClaimsPrincipal user) =>
         {
-            // Extract userId from JWT token if available to track who uploaded it
-            var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier);
-            int? userId = null;
-            if (userIdClaim != null && int.TryParse(userIdClaim.Value, out var parsedId))
-            {
-                userId = parsedId;
-            }
-
             var invoice = new Invoice
             {
                 ImageUrl = request.ImageUrl,
@@ -76,7 +67,7 @@ public static class InvoiceEndpoints
                 TotalAmount = request.TotalAmount,
                 ProcessedDate = DateTime.UtcNow,
                 IsVerified = false,
-                UserId = userId
+                UserId = user.GetUserId()
             };
 
             db.Invoices.Add(invoice);
@@ -89,13 +80,12 @@ public static class InvoiceEndpoints
                 invoice.TotalAmount,
                 invoice.ImageUrl,
                 invoice.ProcessedDate,
-                invoice.IsVerified
+                invoice.IsVerified,
+                invoice.UserId
             });
         })
-        .WithName("CreateInvoice")
-        .WithOpenApi();
+        .WithName("CreateInvoice");
 
-        // PUT /api/invoices/{id}/verify - Mark an invoice as verified
         group.MapPut("/{id}/verify", async (int id, ApplicationDbContext db, ClaimsPrincipal user) =>
         {
             var invoice = await db.Invoices.FindAsync(id);
@@ -106,12 +96,9 @@ public static class InvoiceEndpoints
             if (invoice.IsVerified)
                 return Results.BadRequest(new { message = "Invoice is already verified" });
 
-            // Update user to the person verifying it
-            var userIdClaim = user.FindFirst(ClaimTypes.NameIdentifier);
-            if (userIdClaim != null && int.TryParse(userIdClaim.Value, out var parsedId))
-            {
-                invoice.UserId = parsedId;
-            }
+            var userId = user.GetUserId();
+            if (userId.HasValue)
+                invoice.UserId = userId;
 
             invoice.IsVerified = true;
             await db.SaveChangesAsync();
@@ -126,9 +113,8 @@ public static class InvoiceEndpoints
             });
         })
         .WithName("VerifyInvoice")
-        .WithOpenApi();
+        .RequireAuthorization("Admin");
 
-        // DELETE /api/invoices/{id} - Delete an invoice
         group.MapDelete("/{id}", async (int id, ApplicationDbContext db) =>
         {
             var invoice = await db.Invoices.FindAsync(id);
@@ -142,7 +128,7 @@ public static class InvoiceEndpoints
             return Results.NoContent();
         })
         .WithName("DeleteInvoice")
-        .WithOpenApi();
+        .RequireAuthorization("Admin");
     }
 }
 

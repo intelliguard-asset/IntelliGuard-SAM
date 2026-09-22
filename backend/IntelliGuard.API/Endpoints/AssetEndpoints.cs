@@ -8,9 +8,10 @@ public static class AssetEndpoints
 {
     public static void MapAssetEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/api/assets").WithTags("Assets");
+        var group = app.MapGroup("/api/assets")
+            .WithTags("Assets")
+            .RequireAuthorization();
 
-        // GET /api/assets - Get all assets
         group.MapGet("/", async (ApplicationDbContext db) =>
         {
             var assets = await db.Assets
@@ -33,10 +34,8 @@ public static class AssetEndpoints
 
             return Results.Ok(assets);
         })
-        .WithName("GetAllAssets")
-        .WithOpenApi();
+        .WithName("GetAllAssets");
 
-        // GET /api/assets/{id} - Get asset by ID
         group.MapGet("/{id}", async (int id, ApplicationDbContext db) =>
         {
             var asset = await db.Assets
@@ -76,33 +75,48 @@ public static class AssetEndpoints
                 } : null
             });
         })
-        .WithName("GetAssetById")
-        .WithOpenApi();
+        .WithName("GetAssetById");
 
-        // POST /api/assets - Create new asset
         group.MapPost("/", async (CreateAssetRequest request, ApplicationDbContext db) =>
         {
+            if (string.IsNullOrWhiteSpace(request.SerialNumber) || string.IsNullOrWhiteSpace(request.ModelName))
+                return Results.BadRequest(new { message = "Serial number and model name are required" });
+
+            var status = request.CurrentStatus ?? AssetStatus.Active;
+            if (!AssetStatus.IsAllowed(status))
+                return Results.BadRequest(new { message = "Status must be Active, Stolen, or Maintenance" });
+
+            var serialNumber = request.SerialNumber.Trim();
+            if (await db.Assets.AnyAsync(a => a.SerialNumber == serialNumber))
+                return Results.Conflict(new { message = "An asset with this serial number already exists" });
+
             var asset = new Asset
             {
-                SerialNumber = request.SerialNumber,
-                ModelName = request.ModelName,
-                CurrentStatus = request.CurrentStatus ?? "Active",
+                SerialNumber = serialNumber,
+                ModelName = request.ModelName.Trim(),
+                CurrentStatus = status,
                 AssignedUserId = request.AssignedUserId,
                 PurchaseDate = request.PurchaseDate ?? DateTime.UtcNow
             };
 
             db.Assets.Add(asset);
-            await db.SaveChangesAsync();
 
-            // Create audit log
-            var auditLog = new AuditLog
+            try
+            {
+                await db.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                return Results.Conflict(new { message = "An asset with this serial number already exists" });
+            }
+
+            db.AuditLogs.Add(new AuditLog
             {
                 AssetId = asset.AssetId,
                 ActionType = "Created",
                 Details = "Asset created",
                 Timestamp = DateTime.UtcNow
-            };
-            db.AuditLogs.Add(auditLog);
+            });
             await db.SaveChangesAsync();
 
             return Results.Created($"/api/assets/{asset.AssetId}", new
@@ -114,15 +128,16 @@ public static class AssetEndpoints
                 asset.PurchaseDate
             });
         })
-        .WithName("CreateAsset")
-        .WithOpenApi();
+        .WithName("CreateAsset");
 
-        // PUT /api/assets/{id} - Update asset
         group.MapPut("/{id}", async (int id, UpdateAssetRequest request, ApplicationDbContext db) =>
         {
             var asset = await db.Assets.FindAsync(id);
             if (asset == null)
                 return Results.NotFound(new { message = "Asset not found" });
+
+            if (request.CurrentStatus != null && !AssetStatus.IsAllowed(request.CurrentStatus))
+                return Results.BadRequest(new { message = "Status must be Active, Stolen, or Maintenance" });
 
             var changes = new List<string>();
 
@@ -146,17 +161,15 @@ public static class AssetEndpoints
 
             await db.SaveChangesAsync();
 
-            // Create audit log
-            if (changes.Any())
+            if (changes.Count > 0)
             {
-                var auditLog = new AuditLog
+                db.AuditLogs.Add(new AuditLog
                 {
                     AssetId = asset.AssetId,
                     ActionType = "Updated",
                     Details = string.Join(", ", changes),
                     Timestamp = DateTime.UtcNow
-                };
-                db.AuditLogs.Add(auditLog);
+                });
                 await db.SaveChangesAsync();
             }
 
@@ -169,10 +182,8 @@ public static class AssetEndpoints
                 asset.AssignedUserId
             });
         })
-        .WithName("UpdateAsset")
-        .WithOpenApi();
+        .WithName("UpdateAsset");
 
-        // PUT /api/assets/{id}/mark-stolen - Mark asset as stolen (Kill Switch trigger)
         group.MapPut("/{id}/mark-stolen", async (int id, ApplicationDbContext db) =>
         {
             var asset = await db.Assets
@@ -182,29 +193,25 @@ public static class AssetEndpoints
             if (asset == null)
                 return Results.NotFound(new { message = "Asset not found" });
 
-            asset.CurrentStatus = "Stolen";
-            
-            // Create audit log
-            var auditLog = new AuditLog
+            asset.CurrentStatus = AssetStatus.Stolen;
+
+            db.AuditLogs.Add(new AuditLog
             {
                 AssetId = asset.AssetId,
                 ActionType = "StatusChange",
                 Details = "Marked as Stolen by Admin",
                 Timestamp = DateTime.UtcNow
-            };
-            db.AuditLogs.Add(auditLog);
+            });
 
-            // If Windows Agent exists, create a Lock command
             if (asset.WindowsAgent != null)
             {
-                var command = new Command
+                db.Commands.Add(new Command
                 {
                     AgentId = asset.WindowsAgent.AgentId,
                     CommandList = "Lock",
                     CreatedAt = DateTime.UtcNow,
                     IsExecuted = false
-                };
-                db.Commands.Add(command);
+                });
             }
 
             await db.SaveChangesAsync();
@@ -218,8 +225,7 @@ public static class AssetEndpoints
             });
         })
         .WithName("MarkAssetStolen")
-        .WithOpenApi()
-        .RequireAuthorization();
+        .RequireAuthorization("Admin");
     }
 }
 
