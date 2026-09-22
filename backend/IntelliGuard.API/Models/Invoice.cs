@@ -7,9 +7,8 @@ public class Invoice
     public string? EnterpriseName { get; set; }
     public decimal? TotalAmount { get; set; }
     public DateTime ProcessedDate { get; set; } = DateTime.UtcNow;
-    public bool IsVerified { get; set; } = false;
+    public bool IsVerified { get; set; }
     public int? UserId { get; set; }
-    
-    // Navigation property
+
     public User? User { get; set; }
 }

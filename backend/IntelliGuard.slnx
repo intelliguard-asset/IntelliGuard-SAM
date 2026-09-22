@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="IntelliGuard.API/IntelliGuard.API.csproj" />
+  <Project Path="IntelliGuard.API.Tests/IntelliGuard.API.Tests.csproj" />
+</Solution>

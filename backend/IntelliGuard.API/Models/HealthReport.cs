@@ -7,7 +7,6 @@ public class HealthReport
     public required string CurrentStatus { get; set; }
     public int? BatteryHealth { get; set; }
     public DateTime ReportDate { get; set; } = DateTime.UtcNow;
-    
-    // Navigation property
+
     public Asset? Asset { get; set; }
 }

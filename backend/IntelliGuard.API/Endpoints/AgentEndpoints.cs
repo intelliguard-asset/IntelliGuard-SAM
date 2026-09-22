@@ -8,9 +8,10 @@ public static class AgentEndpoints
 {
     public static void MapAgentEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/api/agents").WithTags("Agents").RequireAuthorization();
+        var group = app.MapGroup("/api/agents")
+            .WithTags("Agents")
+            .RequireAuthorization();
 
-        // GET /api/agents/{agentId}/commands - Agent polls for pending commands
         group.MapGet("/{agentId}/commands", async (int agentId, ApplicationDbContext db) =>
         {
             var agent = await db.WindowsAgents
@@ -21,11 +22,9 @@ public static class AgentEndpoints
             if (agent == null)
                 return Results.NotFound(new { message = "Agent not found" });
 
-            // Update last check-in time
             agent.LastCheckIn = DateTime.UtcNow;
             await db.SaveChangesAsync();
 
-            // Get pending commands
             var pendingCommands = agent.Commands
                 .Where(c => !c.IsExecuted)
                 .Select(c => new
@@ -45,10 +44,8 @@ public static class AgentEndpoints
                 timestamp = DateTime.UtcNow
             });
         })
-        .WithName("GetAgentCommands")
-        .WithOpenApi();
+        .WithName("GetAgentCommands");
 
-        // POST /api/agents/{agentId}/commands/{commandId}/complete - Mark command as executed
         group.MapPost("/{agentId}/commands/{commandId}/complete", async (
             int agentId,
             int commandId,
@@ -65,15 +62,13 @@ public static class AgentEndpoints
 
             command.IsExecuted = true;
 
-            // Create audit log
-            var auditLog = new AuditLog
+            db.AuditLogs.Add(new AuditLog
             {
                 AssetId = command.Agent!.AssetId,
                 ActionType = $"{command.CommandList}Command",
                 Details = $"Command executed: {command.CommandList}. Result: {request.Result}",
                 Timestamp = DateTime.UtcNow
-            };
-            db.AuditLogs.Add(auditLog);
+            });
 
             await db.SaveChangesAsync();
 
@@ -84,10 +79,8 @@ public static class AgentEndpoints
                 command.CommandList
             });
         })
-        .WithName("CompleteCommand")
-        .WithOpenApi();
+        .WithName("CompleteCommand");
 
-        // POST /api/agents/{agentId}/heartbeat - Agent sends health report
         group.MapPost("/{agentId}/heartbeat", async (
             int agentId,
             HeartbeatRequest request,
@@ -103,15 +96,13 @@ public static class AgentEndpoints
             agent.LastCheckIn = DateTime.UtcNow;
             agent.Status = request.Status ?? "Online";
 
-            // Create health report
-            var healthReport = new HealthReport
+            db.HealthReports.Add(new HealthReport
             {
                 AssetId = agent.AssetId,
                 CurrentStatus = request.Status ?? "Online",
                 BatteryHealth = request.BatteryHealth,
                 ReportDate = DateTime.UtcNow
-            };
-            db.HealthReports.Add(healthReport);
+            });
 
             await db.SaveChangesAsync();
 
@@ -122,8 +113,7 @@ public static class AgentEndpoints
                 timestamp = DateTime.UtcNow
             });
         })
-        .WithName("AgentHeartbeat")
-        .WithOpenApi();
+        .WithName("AgentHeartbeat");
     }
 }
 

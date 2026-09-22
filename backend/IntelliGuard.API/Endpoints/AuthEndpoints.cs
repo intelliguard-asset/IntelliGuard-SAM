@@ -13,25 +13,20 @@ public static class AuthEndpoints
     {
         var group = app.MapGroup("/api/auth").WithTags("Authentication");
 
-        // POST /api/auth/login - User login and JWT token generation
         group.MapPost("/login", async (LoginRequest request, ApplicationDbContext db, IConfiguration config) =>
         {
-            // Validate request
             if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
                 return Results.BadRequest(new { message = "Username and password are required" });
 
-            // Find user by username
             var user = await db.Users
                 .FirstOrDefaultAsync(u => u.Username == request.Username);
 
             if (user == null)
                 return Results.Unauthorized();
 
-            // Verify password
             if (!BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
                 return Results.Unauthorized();
 
-            // Generate JWT token
             var token = GenerateToken(user, config);
 
             return Results.Ok(new
@@ -48,8 +43,7 @@ public static class AuthEndpoints
                 }
             });
         })
-        .WithName("Login")
-        .WithOpenApi();
+        .WithName("Login");
     }
 
     private static string GenerateToken(Models.User user, IConfiguration config)
@@ -66,6 +60,7 @@ public static class AuthEndpoints
         var claims = new[]
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.UserId.ToString()),
+            new Claim(ClaimTypes.NameIdentifier, user.UserId.ToString()),
             new Claim(JwtRegisteredClaimNames.UniqueName, user.Username),
             new Claim(ClaimTypes.Role, user.Role),
             new Claim(JwtRegisteredClaimNames.Email, user.Email),
