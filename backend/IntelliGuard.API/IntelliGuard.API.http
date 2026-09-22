@@ -28,21 +28,24 @@ Content-Type: application/json
 
 ###
 
-### Get All Assets (no auth required)
+### Get All Assets
 GET {{IntelliGuard.API_HostAddress}}/api/assets
 Accept: application/json
+Authorization: Bearer <token>
 
 ###
 
-### Get Asset by ID (no auth required)
+### Get Asset by ID
 GET {{IntelliGuard.API_HostAddress}}/api/assets/1001
 Accept: application/json
+Authorization: Bearer <token>
 
 ###
 
-### Create Asset (no auth required)
+### Create Asset
 POST {{IntelliGuard.API_HostAddress}}/api/assets
 Content-Type: application/json
+Authorization: Bearer <token>
 
 {
   "serialNumber": "SN-2024-003",
@@ -51,24 +54,19 @@ Content-Type: application/json
 
 ###
 
-### Mark Asset Stolen (requires JWT token)
-# Replace <token> with the token from the login response
+### Mark Asset Stolen (Administrator)
 PUT {{IntelliGuard.API_HostAddress}}/api/assets/1001/mark-stolen
 Authorization: Bearer <token>
 
 ###
 
-### ------------------------------------------------------------------
-### INVOICE API TESTS
-### ------------------------------------------------------------------
-
-### List all invoices (requires token)
+### List all invoices
 GET {{IntelliGuard.API_HostAddress}}/api/invoices
 Authorization: Bearer <token>
 
 ###
 
-### Create new invoice from OCR (requires token)
+### Create invoice from OCR
 POST {{IntelliGuard.API_HostAddress}}/api/invoices
 Authorization: Bearer <token>
 Content-Type: application/json
@@ -81,8 +79,6 @@ Content-Type: application/json
 
 ###
 
-### Verify invoice (requires token)
+### Verify invoice (Administrator)
 PUT {{IntelliGuard.API_HostAddress}}/api/invoices/1/verify
 Authorization: Bearer <token>
-
-###

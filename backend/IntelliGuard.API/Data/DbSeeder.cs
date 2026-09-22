@@ -7,13 +7,9 @@ public static class DbSeeder
 {
     public static async Task SeedAsync(ApplicationDbContext context)
     {
-        // Check if data already exists
         if (await context.Users.AnyAsync())
-        {
-            return; // Database already seeded
-        }
+            return;
 
-        // Seed Users
         var users = new List<User>
         {
             new User
@@ -23,7 +19,7 @@ public static class DbSeeder
                 FullName = "Administrator",
                 Role = "Administrator",
                 Email = "admin@intelliguard.com",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin123!"), // Temporary password
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin123!"),
                 Department = "IT"
             },
             new User
@@ -51,7 +47,6 @@ public static class DbSeeder
         await context.Users.AddRangeAsync(users);
         await context.SaveChangesAsync();
 
-        // Seed Assets
         var assets = new List<Asset>
         {
             new Asset
@@ -59,7 +54,7 @@ public static class DbSeeder
                 AssetId = 1001,
                 SerialNumber = "SN-2024-001",
                 ModelName = "MacBook Pro 16-inch",
-                CurrentStatus = "Active",
+                CurrentStatus = AssetStatus.Active,
                 AssignedUserId = 2,
                 PurchaseDate = new DateTime(2024, 2, 20, 0, 0, 0, DateTimeKind.Utc)
             },
@@ -68,7 +63,7 @@ public static class DbSeeder
                 AssetId = 1002,
                 SerialNumber = "SN-2024-002",
                 ModelName = "Dell XPS 15",
-                CurrentStatus = "Stolen",
+                CurrentStatus = AssetStatus.Stolen,
                 AssignedUserId = 3,
                 PurchaseDate = new DateTime(2024, 1, 15, 0, 0, 0, DateTimeKind.Utc)
             }
@@ -77,7 +72,6 @@ public static class DbSeeder
         await context.Assets.AddRangeAsync(assets);
         await context.SaveChangesAsync();
 
-        // Seed AuditLogs
         var auditLogs = new List<AuditLog>
         {
             new AuditLog
@@ -101,35 +95,26 @@ public static class DbSeeder
         await context.AuditLogs.AddRangeAsync(auditLogs);
         await context.SaveChangesAsync();
 
-        //seed WindowsAgent
-        var agent = new List<WindowsAgent>
+        var agent = new WindowsAgent
         {
-            new WindowsAgent
-            {
-                AgentId = 1,
-                AssetId = 1002,
-                LastCheckIn = DateTime.UtcNow,
-                Status = "Online",
-                Task = null
-            }
+            AgentId = 1,
+            AssetId = 1002,
+            LastCheckIn = DateTime.UtcNow,
+            Status = "Online",
+            Task = null
         };
-        await context.WindowsAgents.AddRangeAsync(agent);
+        await context.WindowsAgents.AddAsync(agent);
         await context.SaveChangesAsync();
 
-        // seed commands
-        var commands = new List<Command>
+        var command = new Command
         {
-            new Command
-            {
-                CommandId = 1,
-                CommandList = "Mark as stolen" ,
-                AgentId = 1,
-                CreatedAt = DateTime.UtcNow,
-                IsExecuted = false,
-
-            }
-        }; 
-        await context.Commands.AddRangeAsync(commands);
+            CommandId = 1,
+            CommandList = "Lock",
+            AgentId = 1,
+            CreatedAt = DateTime.UtcNow,
+            IsExecuted = false
+        };
+        await context.Commands.AddAsync(command);
         await context.SaveChangesAsync();
-    }   
+    }
 }
