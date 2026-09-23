@@ -1,0 +1,182 @@
+# Backend API (.NET 10)
+
+IntelliGuard Smart Asset Manager API. Runs at **http://localhost:5236**.
+
+## Quick Start
+
+### Prerequisites
+
+- .NET 10 SDK
+- Docker Desktop (PostgreSQL)
+
+### 1. Start PostgreSQL
+
+```bash
+docker start sam_postgres
+```
+
+If this is a fresh clone:
+
+```bash
+docker run -d --name sam_postgres -p 5432:5432 \
+  -e POSTGRES_PASSWORD=ItIsAVeryStrongPassword! \
+  -e POSTGRES_DB=intelliguard \
+  postgres:18
+```
+
+### 2. Run migrations and start the API
+
+```bash
+cd IntelliGuard.API
+dotnet ef database update
+dotnet run
+```
+
+### 3. Run tests
+
+```bash
+cd backend
+dotnet test IntelliGuard.API.Tests/IntelliGuard.API.Tests.csproj
+```
+
+## Authentication
+
+JWT Bearer. Login:
+
+```
+POST http://localhost:5236/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin_01",
+  "password": "Admin123!"
+}
+```
+
+Send the token on every request except health and login:
+
+```
+Authorization: Bearer <token>
+```
+
+### Test accounts
+
+| Username | Password | Role |
+|----------|----------|------|
+| `admin_01` | `Admin123!` | Administrator |
+| `staff_johnd` | `Staff123!` | Staff |
+| `staff_johns` | `Staff123!` | Staff |
+
+Administrator can mark assets stolen, verify invoices, and delete invoices. Staff can read/create/update assets, read invoices, and create invoices. Agent poll/heartbeat accepts any valid token.
+
+## API endpoints
+
+### Public
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/health` | Health check (API + database) |
+| `POST` | `/api/auth/login` | Login and get JWT |
+
+### Authenticated (any valid token)
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/assets` | List assets |
+| `GET` | `/api/assets/{id}` | Get asset (includes audit logs) |
+| `POST` | `/api/assets` | Create asset |
+| `PUT` | `/api/assets/{id}` | Update asset |
+| `GET` | `/api/invoices` | List invoices |
+| `GET` | `/api/invoices/{id}` | Get invoice |
+| `POST` | `/api/invoices` | Store OCR invoice payload |
+| `GET` | `/api/agents/{agentId}/commands` | Poll pending commands |
+| `POST` | `/api/agents/{agentId}/commands/{commandId}/complete` | Mark command executed |
+| `POST` | `/api/agents/{agentId}/heartbeat` | Send health report |
+
+### Administrator only
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `PUT` | `/api/assets/{id}/mark-stolen` | Mark stolen and queue Lock |
+| `PUT` | `/api/invoices/{id}/verify` | Mark invoice verified |
+| `DELETE` | `/api/invoices/{id}` | Delete invoice |
+
+Asset `currentStatus` must be `Active`, `Stolen`, or `Maintenance`. Duplicate serial numbers return `409`.
+
+## Sample requests
+
+### Create an asset
+
+```
+POST http://localhost:5236/api/assets
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "serialNumber": "SN-2024-003",
+  "modelName": "HP EliteBook 850"
+}
+```
+
+### Mark asset stolen (Administrator)
+
+```
+PUT http://localhost:5236/api/assets/1001/mark-stolen
+Authorization: Bearer <token>
+```
+
+### Agent heartbeat
+
+```
+POST http://localhost:5236/api/agents/1/heartbeat
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "status": "Online",
+  "batteryHealth": 85
+}
+```
+
+### Create invoice (OCR)
+
+```
+POST http://localhost:5236/api/invoices
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "enterpriseName": "Vendor Name",
+  "totalAmount": 123.45,
+  "imageUrl": "https://storage.domain/image.jpg"
+}
+```
+
+## Seed data
+
+On first run the database is seeded with:
+
+- 3 users — admin_01, staff_johnd, staff_johns
+- 2 assets — MacBook Pro 16-inch (Active), Dell XPS 15 (Stolen)
+- 1 Windows agent on the stolen Dell XPS
+- audit logs for the stolen asset
+
+## For team members
+
+1. Pull the latest `dev` branch (merge to `main` only after tests pass)
+2. Start Docker and `sam_postgres`
+3. `dotnet ef database update` in `IntelliGuard.API`
+4. `dotnet run`
+5. `dotnet test` from `backend/`
+
+### Mobile (Ricardo)
+
+Asset endpoints now require a JWT. Login first, then send `Authorization: Bearer <token>` on list/create/update.
+
+### Windows Agent (Haroleon)
+
+Login, then poll / complete / heartbeat with the token as before.
+
+### AI/OCR (Daniel)
+
+Login, then `POST /api/invoices` with `enterpriseName`, `totalAmount`, and `imageUrl`.

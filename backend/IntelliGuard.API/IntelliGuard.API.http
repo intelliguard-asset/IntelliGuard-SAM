@@ -1,0 +1,84 @@
+@IntelliGuard.API_HostAddress = http://localhost:5236
+
+### Health Check
+GET {{IntelliGuard.API_HostAddress}}/api/health
+Accept: application/json
+
+###
+
+### Login (Admin)
+POST {{IntelliGuard.API_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin_01",
+  "password": "Admin123!"
+}
+
+###
+
+### Login (Staff)
+POST {{IntelliGuard.API_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "staff_johnd",
+  "password": "Staff123!"
+}
+
+###
+
+### Get All Assets
+GET {{IntelliGuard.API_HostAddress}}/api/assets
+Accept: application/json
+Authorization: Bearer <token>
+
+###
+
+### Get Asset by ID
+GET {{IntelliGuard.API_HostAddress}}/api/assets/1001
+Accept: application/json
+Authorization: Bearer <token>
+
+###
+
+### Create Asset
+POST {{IntelliGuard.API_HostAddress}}/api/assets
+Content-Type: application/json
+Authorization: Bearer <token>
+
+{
+  "serialNumber": "SN-2024-003",
+  "modelName": "HP EliteBook 850"
+}
+
+###
+
+### Mark Asset Stolen (Administrator)
+PUT {{IntelliGuard.API_HostAddress}}/api/assets/1001/mark-stolen
+Authorization: Bearer <token>
+
+###
+
+### List all invoices
+GET {{IntelliGuard.API_HostAddress}}/api/invoices
+Authorization: Bearer <token>
+
+###
+
+### Create invoice from OCR
+POST {{IntelliGuard.API_HostAddress}}/api/invoices
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "enterpriseName": "TechSupply Co.",
+  "totalAmount": 1499.99,
+  "imageUrl": "https://storage.intelliguard.com/invoices/inv-12345.jpg"
+}
+
+###
+
+### Verify invoice (Administrator)
+PUT {{IntelliGuard.API_HostAddress}}/api/invoices/1/verify
+Authorization: Bearer <token>
