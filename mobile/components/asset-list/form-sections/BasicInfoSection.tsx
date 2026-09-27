@@ -1,35 +1,51 @@
 import { STATUS_OPTIONS } from "@/constants/AssetConstants";
-import React, { useState } from "react";
-import { Keyboard, Pressable, View } from "react-native";
+import { useState } from "react";
+import { Keyboard, Pressable, StyleSheet, View } from "react-native";
 import { Card, Menu, Text, TextInput } from "react-native-paper";
 
-export const BasicInfoSection = ({ form, updateField }: any) => {
+interface BasicInfoSectionProps {
+  form: {
+    serialNumber?: string;
+    model?: string;
+    status?: string;
+    [key: string]: any;
+  };
+  updateField: (field: string, value: string) => void;
+  isEdit?: boolean;
+}
+
+export const BasicInfoSection = ({
+  form,
+  updateField,
+  isEdit = false,
+}: BasicInfoSectionProps) => {
   const [statusVisible, setStatusVisible] = useState(false);
 
   return (
-    <Card style={{ marginBottom: 16 }} elevation={1}>
+    <Card style={styles.card} elevation={1}>
       <Card.Content>
-        <Text
-          variant="titleMedium"
-          style={{ fontWeight: "bold", marginBottom: 12 }}
-        >
+        <Text variant="titleMedium" style={styles.title}>
           Basic Information
         </Text>
 
         <TextInput
           label="Serial Number *"
-          value={form.serialNumber}
-          onChangeText={(t) => updateField("serialNumber", t)}
+          value={form.serialNumber || ""}
+          onChangeText={(text) => updateField("serialNumber", text)}
           mode="outlined"
-          style={{ marginBottom: 12 }}
+          disabled={isEdit}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          style={styles.input}
         />
 
         <TextInput
           label="Model *"
-          value={form.model}
-          onChangeText={(t) => updateField("model", t)}
+          value={form.model || ""}
+          onChangeText={(text) => updateField("model", text)}
           mode="outlined"
-          style={{ marginBottom: 12 }}
+          autoCapitalize="words"
+          style={styles.input}
         />
 
         <Menu
@@ -45,8 +61,9 @@ export const BasicInfoSection = ({ form, updateField }: any) => {
               <View pointerEvents="none">
                 <TextInput
                   label="Status"
-                  value={form.status}
+                  value={form.status || ""}
                   mode="outlined"
+                  editable={false}
                   right={<TextInput.Icon icon="chevron-down" />}
                 />
               </View>
@@ -68,3 +85,17 @@ export const BasicInfoSection = ({ form, updateField }: any) => {
     </Card>
   );
 };
+
+const styles = StyleSheet.create({
+  card: {
+    marginBottom: 16,
+    borderRadius: 12,
+  },
+  title: {
+    fontWeight: "bold",
+    marginBottom: 12,
+  },
+  input: {
+    marginBottom: 12,
+  },
+});

@@ -1,5 +1,4 @@
 import { useRouter } from "expo-router";
-import * as React from "react";
 import { StyleSheet, View } from "react-native";
 import { Appbar, Avatar, Text, useTheme } from "react-native-paper";
 
@@ -8,12 +7,19 @@ const Header = () => {
   const router = useRouter();
 
   const handleLogout = () => {
-    router.replace("/(auth)/login");
+    router.replace("/login" as any);
   };
 
   return (
     <Appbar.Header
-      style={[styles.header, { backgroundColor: theme.colors.surface }]}
+      elevated={false}
+      style={[
+        styles.header,
+        {
+          backgroundColor: theme.colors.surface,
+          borderBottomColor: theme.colors.outlineVariant,
+        },
+      ]}
     >
       <Avatar.Image
         size={40}
@@ -40,6 +46,7 @@ const Header = () => {
         icon="logout"
         iconColor={theme.colors.onSurface}
         onPress={handleLogout}
+        accessibilityLabel="Log out"
       />
     </Appbar.Header>
   );
@@ -48,8 +55,7 @@ const Header = () => {
 const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255, 255, 255, 0.1)",
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   logo: {
     marginRight: 12,

@@ -1,0 +1,3228 @@
+﻿====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\app\(auth)\login.tsx
+====================================
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import {
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { Button, Surface, Text, TextInput, useTheme } from "react-native-paper";
+
+export default function LoginScreen() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+
+  const theme = useTheme();
+  const router = useRouter();
+
+  const handleLogin = () => {
+    router.replace("/(tabs)");
+  };
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      style={[
+        styles.mainContainer,
+        { backgroundColor: theme.colors.background },
+      ]}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Surface
+          style={[
+            styles.loginCard,
+            { backgroundColor: theme.colors.elevation.level1 },
+          ]}
+          elevation={2}
+        >
+          <View style={styles.logoContainer}>
+            <Image
+              source={require("@/assets/images/intelliGuardLogoWithText.png")}
+              style={styles.logo}
+              resizeMode="contain"
+            />
+          </View>
+
+          <View style={styles.textContainer}>
+            <Text
+              variant="headlineSmall"
+              style={[styles.title, { color: theme.colors.onSurface }]}
+            >
+              Smart Asset Manager
+            </Text>
+
+            <Text
+              variant="bodyMedium"
+              style={[
+                styles.subtitle,
+                { color: theme.colors.onSurfaceVariant },
+              ]}
+            >
+              Sign in to your account
+            </Text>
+          </View>
+
+          <TextInput
+            label="Email"
+            value={email}
+            mode="outlined"
+            onChangeText={setEmail}
+            style={styles.input}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            left={<TextInput.Icon icon="email-outline" />}
+          />
+
+          <TextInput
+            label="Password"
+            value={password}
+            mode="outlined"
+            secureTextEntry={!isPasswordVisible}
+            onChangeText={setPassword}
+            style={styles.input}
+            autoCapitalize="none"
+            autoCorrect={false}
+            left={<TextInput.Icon icon="lock-outline" />}
+            right={
+              <TextInput.Icon
+                icon={isPasswordVisible ? "eye-off" : "eye"}
+                onPress={() => setIsPasswordVisible(!isPasswordVisible)}
+                forceTextInputFocus={false}
+              />
+            }
+          />
+
+          <Button
+            mode="contained"
+            onPress={handleLogin}
+            style={styles.button}
+            contentStyle={styles.buttonContent}
+            labelStyle={styles.buttonLabel}
+          >
+            Sign In
+          </Button>
+        </Surface>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  mainContainer: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: "center",
+    padding: 16,
+  },
+  loginCard: {
+    borderRadius: 28,
+    paddingHorizontal: 24,
+    paddingBottom: 28,
+    paddingTop: 0,
+  },
+  logoContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    width: "100%",
+    height: 260,
+    marginTop: -10,
+  },
+  logo: {
+    width: 300,
+    height: 300,
+  },
+  textContainer: {
+    marginTop: -30,
+    marginBottom: 20,
+  },
+  title: {
+    textAlign: "center",
+    fontWeight: "800",
+    marginBottom: 2,
+  },
+  subtitle: {
+    textAlign: "center",
+    opacity: 0.7,
+  },
+  input: {
+    marginBottom: 16,
+  },
+  button: {
+    marginTop: 8,
+    borderRadius: 12,
+  },
+  buttonContent: {
+    height: 56,
+  },
+  buttonLabel: {
+    fontWeight: "bold",
+    fontSize: 16,
+  },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\app\(tabs)\asset\edit.tsx
+====================================
+import { useLocalSearchParams, useRouter } from "expo-router";
+import React from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { Button, IconButton, Text, useTheme } from "react-native-paper";
+
+// Logic & Data
+import { MOCK_ASSETS } from "@/constants/MockData";
+import { useAssetForm } from "@/hooks/useAssetForm";
+
+// Component Sections
+import { AssignmentSection } from "@/components/asset-list/form-sections/AssignmentSection";
+import { BasicInfoSection } from "@/components/asset-list/form-sections/BasicInfoSection";
+import { WarrantySection } from "@/components/asset-list/form-sections/WarrantySection";
+
+export default function EditAssetScreen() {
+  const { id } = useLocalSearchParams();
+  const router = useRouter();
+  const theme = useTheme();
+
+  const existingAsset = MOCK_ASSETS.find((a) => a.serialNumber === id);
+
+  const {
+    form,
+    updateField,
+    isFormValid,
+    showPurchasePicker,
+    setShowPurchasePicker,
+    showWarrantyPicker,
+    setShowWarrantyPicker,
+    triggerPicker,
+  } = useAssetForm(existingAsset);
+
+  const handleExit = () => {
+    router.replace({
+      pathname: "/asset/[id]",
+      params: { id: id as string },
+    });
+  };
+
+  const handleSave = () => {
+    console.log("Saving changes for Serial:", form.serialNumber);
+    // DATABASE TODO: updated asset info via API call
+    handleExit();
+  };
+
+  if (!existingAsset) {
+    return (
+      <View style={styles.center}>
+        <IconButton
+          icon="alert-circle"
+          size={48}
+          iconColor={theme.colors.error}
+        />
+        <Text variant="headlineSmall">Asset Not Found</Text>
+        <Button
+          mode="contained"
+          onPress={() => router.replace("/(tabs)/AssetList")}
+          style={{ marginTop: 20 }}
+        >
+          Go Back to List
+        </Button>
+      </View>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      style={{ flex: 1 }}
+    >
+      <View
+        style={[
+          styles.mainContainer,
+          { backgroundColor: theme.colors.background },
+        ]}
+      >
+        <View style={styles.subHeader}>
+          <IconButton icon="arrow-left" size={24} onPress={handleExit} />
+          <View>
+            <Text variant="headlineSmall" style={styles.title}>
+              Edit Asset
+            </Text>
+            <Text variant="bodySmall">Update asset information</Text>
+          </View>
+        </View>
+
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <BasicInfoSection
+            form={form}
+            updateField={updateField}
+            isEdit={true}
+          />
+          <AssignmentSection form={form} updateField={updateField} />
+          <WarrantySection
+            form={form}
+            updateField={updateField}
+            showPurchasePicker={showPurchasePicker}
+            setShowPurchasePicker={setShowPurchasePicker}
+            showWarrantyPicker={showWarrantyPicker}
+            setShowWarrantyPicker={setShowWarrantyPicker}
+            triggerPicker={triggerPicker}
+          />
+
+          <View style={styles.bottomActions}>
+            <Button
+              mode="outlined"
+              onPress={handleExit}
+              style={styles.bottomButton}
+            >
+              Cancel
+            </Button>
+
+            <Button
+              mode="contained"
+              icon="content-save-outline"
+              disabled={!isFormValid}
+              onPress={handleSave}
+              style={styles.bottomButton}
+            >
+              Save Changes
+            </Button>
+          </View>
+        </ScrollView>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  mainContainer: { flex: 1 },
+  center: { flex: 1, justifyContent: "center", alignItems: "center" },
+  subHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+  },
+  title: { fontWeight: "bold" },
+  scrollContent: { padding: 16, paddingBottom: 60 },
+  bottomActions: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 20,
+    gap: 12,
+  },
+  bottomButton: { flex: 1, borderRadius: 8 },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\app\(tabs)\asset\[id].tsx
+====================================
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\app\(tabs)\AddAsset.tsx
+====================================
+import { AssignmentSection } from "@/components/asset-list/form-sections/AssignmentSection";
+import { BasicInfoSection } from "@/components/asset-list/form-sections/BasicInfoSection";
+import { InvoiceSection } from "@/components/asset-list/form-sections/InvoiceSection";
+import { WarrantySection } from "@/components/asset-list/form-sections/WarrantySection";
+import { useAssetForm } from "@/hooks/useAssetForm";
+import { useRouter } from "expo-router";
+import React from "react";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { Button, IconButton, Text, useTheme } from "react-native-paper";
+
+export default function AddAssetScreen() {
+  const theme = useTheme();
+  const router = useRouter();
+
+  const {
+    form,
+    image,
+    removeImage,
+    updateField,
+    isFormValid,
+    triggerPicker,
+    pickImage,
+    resetForm,
+    showPurchasePicker,
+    setShowPurchasePicker,
+    showWarrantyPicker,
+    setShowWarrantyPicker,
+  } = useAssetForm();
+
+  const handleExit = () => {
+    resetForm();
+    router.replace("/(tabs)/AssetList");
+  };
+
+  const handleCreate = () => {
+    console.log("Submitting to Team Database:", form);
+    // Add your API call here to save the new asset
+    handleExit();
+  };
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      style={{ flex: 1 }}
+    >
+      <View
+        style={[
+          styles.mainContainer,
+          { backgroundColor: theme.colors.background },
+        ]}
+      >
+        <View style={styles.subHeader}>
+          <IconButton icon="arrow-left" size={24} onPress={handleExit} />
+          <View>
+            <Text variant="headlineSmall" style={styles.title}>
+              Add New Asset
+            </Text>
+            <Text variant="bodySmall">Register a new asset in the system</Text>
+          </View>
+        </View>
+
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <InvoiceSection
+            image={image}
+            pickImage={pickImage}
+            removeImage={removeImage}
+          />
+
+          <BasicInfoSection
+            form={form}
+            updateField={updateField}
+            isEdit={false}
+          />
+
+          <AssignmentSection form={form} updateField={updateField} />
+
+          <WarrantySection
+            form={form}
+            updateField={updateField}
+            showPurchasePicker={showPurchasePicker}
+            setShowPurchasePicker={setShowPurchasePicker}
+            showWarrantyPicker={showWarrantyPicker}
+            setShowWarrantyPicker={setShowWarrantyPicker}
+            triggerPicker={triggerPicker}
+          />
+
+          <View style={styles.bottomActions}>
+            <Button
+              mode="outlined"
+              onPress={handleExit}
+              style={styles.bottomButton}
+            >
+              Cancel
+            </Button>
+            <Button
+              mode="contained"
+              icon="plus-box"
+              disabled={!isFormValid}
+              onPress={handleCreate}
+              style={styles.bottomButton}
+            >
+              Create Asset
+            </Button>
+          </View>
+        </ScrollView>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  mainContainer: { flex: 1 },
+  subHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+  },
+  title: { fontWeight: "bold" },
+  scrollContent: { padding: 16, paddingBottom: 40 },
+  bottomActions: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 10,
+    gap: 12,
+  },
+  bottomButton: {
+    flex: 1,
+    borderRadius: 8,
+  },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\app\(tabs)\AssetList.tsx
+====================================
+import AssetSearchBar from "@/components/asset-list/AssetSearchBar";
+import AssetTable from "@/components/asset-list/AssetTable";
+import ScannerModal from "@/components/asset-list/ScannerModal";
+import { MOCK_ASSETS } from "@/constants/MockData";
+import { useCameraPermissions } from "expo-camera";
+import { useRouter } from "expo-router";
+import React, { useState } from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Button, Text, useTheme } from "react-native-paper";
+
+export default function AssetListScreen() {
+  const theme = useTheme();
+  const router = useRouter();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filter, setFilter] = useState("All");
+  const [isScannerVisible, setScannerVisible] = useState(false);
+  const [permission, requestPermission] = useCameraPermissions();
+  const filteredAssets = MOCK_ASSETS.filter((asset) => {
+    const query = searchQuery.toLowerCase();
+
+    const matchesSearch =
+      asset.serialNumber.toLowerCase().includes(query) ||
+      asset.model.toLowerCase().includes(query) ||
+      asset.assignedTo.toLowerCase().includes(query) ||
+      asset.department.toLowerCase().includes(query) ||
+      asset.location.toLowerCase().includes(query);
+
+    const matchesStatus = filter === "All" || asset.status === filter;
+
+    return matchesSearch && matchesStatus;
+  });
+
+  const startScan = async () => {
+    if (!permission?.granted) {
+      const { granted } = await requestPermission();
+      if (!granted) return;
+    }
+    setScannerVisible(true);
+  };
+
+  return (
+    <ScrollView
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+    >
+      <View style={styles.paddingContainer}>
+        <View style={styles.headerRow}>
+          <View>
+            <Text
+              variant="headlineMedium"
+              style={[styles.title, { color: theme.colors.onBackground }]}
+            >
+              Asset Inventory
+            </Text>
+            <Text
+              variant="bodyMedium"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
+              {filteredAssets.length} assets found
+            </Text>
+          </View>
+          <Button
+            mode="contained"
+            icon="plus"
+            onPress={() => router.push("/(tabs)/AddAsset")}
+            style={styles.addButton}
+          >
+            Add Asset
+          </Button>
+        </View>
+
+        <AssetSearchBar
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          filter={filter}
+          setFilter={setFilter}
+          onScanPress={startScan}
+        />
+
+        <AssetTable
+          assets={filteredAssets}
+          onAssetPress={(serialNumber) =>
+            router.push({
+              pathname: "/(tabs)/asset/[id]",
+              params: { id: serialNumber },
+            })
+          }
+        />
+
+        <ScannerModal
+          visible={isScannerVisible}
+          onClose={() => setScannerVisible(false)}
+          onScan={({ data }) => {
+            setSearchQuery(data);
+            setScannerVisible(false);
+          }}
+        />
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  paddingContainer: { padding: 20 },
+  headerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 20,
+  },
+  title: { fontWeight: "bold" },
+  addButton: { borderRadius: 8 },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\app\(tabs)\index.tsx
+====================================
+import StatCard from "@/components/StatCard";
+import { MOCK_ASSETS } from "@/constants/MockData";
+import React from "react";
+import { ScrollView, StyleSheet } from "react-native";
+import { Text, useTheme } from "react-native-paper";
+
+export default function DashboardScreen() {
+  const theme = useTheme();
+  const totalCount = MOCK_ASSETS.length;
+  const activeCount = MOCK_ASSETS.filter((a) => a.status === "Active").length;
+  const stolenCount = MOCK_ASSETS.filter((a) => a.status === "Stolen").length;
+
+  return (
+    <ScrollView
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+      contentContainerStyle={styles.scrollContent}
+    >
+      <Text
+        variant="headlineMedium"
+        style={[styles.title, { color: theme.colors.onBackground }]}
+      >
+        Dashboard Overview
+      </Text>
+      <Text
+        variant="bodyMedium"
+        style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}
+      >
+        Monitor your asset inventory and security status
+      </Text>
+
+      <StatCard
+        label="Total Assets"
+        value={totalCount}
+        icon="laptop"
+        iconColor="#2563eb"
+        bgColor="#eff6ff"
+      />
+
+      <StatCard
+        label="Active Devices"
+        value={activeCount}
+        icon="trending-up"
+        iconColor="#16a34a"
+        bgColor="#f0fdf4"
+      />
+
+      <StatCard
+        label="Stolen"
+        value={stolenCount}
+        icon="alert-outline"
+        iconColor="#dc2626"
+        bgColor="#fef2f2"
+      />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  scrollContent: { padding: 20 },
+  title: { fontWeight: "bold", marginTop: 10 },
+  subtitle: { marginBottom: 24 },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\app\(tabs)\_layout.tsx
+====================================
+import Header from "@/components/Header";
+import { IconSymbol } from "@/components/ui/icon-symbol";
+import { Colors } from "@/constants/theme";
+import { useColorScheme } from "@/hooks/use-color-scheme";
+import { Tabs } from "expo-router";
+import { StyleSheet, View } from "react-native";
+
+export default function TabLayout() {
+  const colorScheme = useColorScheme();
+
+  return (
+    <View style={styles.container}>
+      <Header />
+
+      <Tabs
+        screenOptions={{
+          tabBarActiveTintColor:
+            Colors[colorScheme === "dark" ? "dark" : "light"].tint,
+          headerShown: false,
+          tabBarStyle: {
+            backgroundColor: colorScheme === "dark" ? "#121212" : "#ffffff",
+          },
+        }}
+      >
+        <Tabs.Screen
+          name="index"
+          options={{
+            title: "Dashboard",
+            tabBarIcon: ({ color }) => (
+              <IconSymbol size={28} name="house.fill" color={color} />
+            ),
+          }}
+        />
+
+        <Tabs.Screen
+          name="AssetList"
+          options={{
+            title: "Assets",
+            tabBarIcon: ({ color }) => (
+              <IconSymbol size={28} name="list.bullet" color={color} />
+            ),
+          }}
+        />
+
+        <Tabs.Screen
+          name="AddAsset"
+          options={{
+            href: null,
+            title: "Add New Asset",
+            tabBarStyle: { display: "none" },
+          }}
+        />
+
+        <Tabs.Screen
+          name="asset/[id]"
+          options={{
+            href: null,
+            title: "Asset Details",
+            tabBarStyle: { display: "none" },
+          }}
+        />
+
+        <Tabs.Screen
+          name="asset/edit"
+          options={{
+            href: null,
+            title: "Edit Asset",
+            tabBarStyle: { display: "none" },
+          }}
+        />
+      </Tabs>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\app\index.tsx
+====================================
+import { Redirect } from 'expo-router';
+
+export default function Index() {
+  const isAuthenticated = false; 
+
+  if (!isAuthenticated) {
+    return <Redirect href="/(auth)/login" />;
+  }
+  return <Redirect href="/(tabs)" />;
+}
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\app\_layout.tsx
+====================================
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { MD3DarkTheme, PaperProvider } from "react-native-paper";
+import "react-native-reanimated";
+
+export const unstable_settings = {
+  anchor: "(tabs)",
+};
+
+export default function RootLayout() {
+  return (
+    <PaperProvider theme={MD3DarkTheme}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="(auth)/login" />
+        <Stack.Screen name="(tabs)" />
+      </Stack>
+      <StatusBar style="light" />
+    </PaperProvider>
+  );
+}
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\asset-detail\AssetActionDialogs.tsx
+====================================
+import { useRouter } from "expo-router";
+import React from "react";
+import { StyleSheet } from "react-native";
+import { Button, Dialog, Portal, Text, useTheme } from "react-native-paper";
+
+interface AssetActionDialogsProps {
+  deleteVisible: boolean;
+  setDeleteVisible: (visible: boolean) => void;
+  statusVisible: boolean;
+  setStatusVisible: (visible: boolean) => void;
+  asset: {
+    serialNumber: string;
+    model: string;
+    status: string;
+  };
+}
+
+export const AssetActionDialogs = ({
+  deleteVisible,
+  setDeleteVisible,
+  statusVisible,
+  setStatusVisible,
+  asset,
+}: AssetActionDialogsProps) => {
+  const theme = useTheme();
+  const router = useRouter();
+
+  const handleConfirmDelete = () => {
+    //DATABASE TODO: Call API to delete asset by serial number
+    console.log("Database Delete Requested for:", asset.serialNumber);
+    setDeleteVisible(false);
+    router.replace("/(tabs)/AssetList");
+  };
+
+  const handleConfirmStatus = () => {
+    //DATABASE TODO: Call API to update asset status
+    console.log("Database Status Update Requested for:", asset.serialNumber);
+    setStatusVisible(false);
+  };
+
+  return (
+    <Portal>
+      <Dialog
+        visible={deleteVisible}
+        onDismiss={() => setDeleteVisible(false)}
+        style={[styles.dialog, { backgroundColor: theme.colors.surface }]}
+      >
+        <Dialog.Icon icon="alert" color={theme.colors.error} />
+        <Dialog.Title
+          style={{ textAlign: "center", color: theme.colors.onSurface }}
+        >
+          Delete Asset?
+        </Dialog.Title>
+        <Dialog.Content>
+          <Text
+            variant="bodyMedium"
+            style={{
+              textAlign: "center",
+              color: theme.colors.onSurfaceVariant,
+            }}
+          >
+            Are you sure you want to delete{" "}
+            <Text style={{ fontWeight: "bold", color: theme.colors.onSurface }}>
+              {asset.model}
+            </Text>
+            ? This action cannot be undone.
+          </Text>
+        </Dialog.Content>
+        <Dialog.Actions>
+          <Button onPress={() => setDeleteVisible(false)}>Cancel</Button>
+          <Button
+            mode="contained"
+            buttonColor={theme.colors.error}
+            onPress={handleConfirmDelete}
+          >
+            Yes, Delete
+          </Button>
+        </Dialog.Actions>
+      </Dialog>
+
+      <Dialog
+        visible={statusVisible}
+        onDismiss={() => setStatusVisible(false)}
+        style={[styles.dialog, { backgroundColor: theme.colors.surface }]}
+      >
+        <Dialog.Title style={{ color: theme.colors.onSurface }}>
+          {asset.status === "Active" ? "Report Stolen?" : "Mark as Active?"}
+        </Dialog.Title>
+        <Dialog.Content>
+          <Text
+            variant="bodyMedium"
+            style={{ color: theme.colors.onSurfaceVariant }}
+          >
+            Are you sure you want to change the status of{" "}
+            <Text style={{ fontWeight: "bold", color: theme.colors.onSurface }}>
+              {asset.serialNumber}
+            </Text>{" "}
+            to {asset.status === "Active" ? "Stolen" : "Active"}?
+          </Text>
+        </Dialog.Content>
+        <Dialog.Actions>
+          <Button onPress={() => setStatusVisible(false)}>Cancel</Button>
+          <Button mode="contained" onPress={handleConfirmStatus}>
+            Confirm
+          </Button>
+        </Dialog.Actions>
+      </Dialog>
+    </Portal>
+  );
+};
+
+const styles = StyleSheet.create({
+  dialog: { borderRadius: 16 },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\asset-detail\DetailCards.tsx
+====================================
+import React from "react";
+import { StyleSheet, View } from "react-native";
+import { Card, IconButton, Surface, Text, useTheme } from "react-native-paper";
+
+interface DetailCardsProps {
+  asset: {
+    serialNumber: string;
+    model: string;
+    manufacturer?: string;
+    assignedTo: string;
+    department: string;
+    location: string;
+    purchaseDate?: string;
+    warrantyDate?: string;
+  };
+}
+
+const InfoRow = ({
+  icon,
+  label,
+  value,
+}: {
+  icon: string;
+  label: string;
+  value: string;
+}) => {
+  const theme = useTheme();
+  return (
+    <View style={styles.infoRow}>
+      <IconButton
+        icon={icon}
+        size={20}
+        style={styles.rowIcon}
+        iconColor={theme.colors.primary}
+      />
+      <View style={{ flex: 1 }}>
+        <Text
+          variant="labelSmall"
+          style={{ color: theme.colors.onSurfaceVariant }}
+        >
+          {label}
+        </Text>
+        <Text
+          variant="bodyLarge"
+          style={{ fontWeight: "600", color: theme.colors.onSurface }}
+        >
+          {value}
+        </Text>
+      </View>
+    </View>
+  );
+};
+
+export const DetailCards = ({ asset }: DetailCardsProps) => {
+  const theme = useTheme();
+
+  const getWarrantyInfo = (expiryDate?: string) => {
+    if (!expiryDate) return { label: "No Data", color: "#666" };
+    const isExpired = new Date(expiryDate) < new Date();
+    return {
+      label: isExpired ? "Expired" : "Active",
+      color: isExpired ? "#d32f2f" : "#2e7d32",
+    };
+  };
+
+  const warrantyStatus = getWarrantyInfo(asset.warrantyDate);
+
+  return (
+    <View>
+      <Card style={styles.infoCard} elevation={1}>
+        <Card.Content>
+          <Text
+            variant="titleMedium"
+            style={[styles.cardTitle, { color: theme.colors.onSurface }]}
+          >
+            Device Information
+          </Text>
+          <Text
+            variant="bodySmall"
+            style={{ color: theme.colors.onSurfaceVariant, marginBottom: 15 }}
+          >
+            Core asset details and specifications
+          </Text>
+
+          <InfoRow
+            icon="barcode"
+            label="Serial Number"
+            value={asset.serialNumber}
+          />
+          <InfoRow icon="laptop" label="Model" value={asset.model} />
+          <InfoRow
+            icon="factory"
+            label="Manufacturer"
+            value={asset.manufacturer || "N/A"}
+          />
+          <InfoRow
+            icon="account"
+            label="Assigned To"
+            value={asset.assignedTo}
+          />
+          <InfoRow
+            icon="office-building"
+            label="Department"
+            value={asset.department}
+          />
+          <InfoRow icon="map-marker" label="Location" value={asset.location} />
+          <InfoRow
+            icon="calendar-import"
+            label="Purchase Date"
+            value={asset.purchaseDate || "N/A"}
+          />
+        </Card.Content>
+      </Card>
+
+      <Card style={styles.infoCard} elevation={1}>
+        <Card.Content>
+          <View style={styles.warrantyHeader}>
+            <View>
+              <Text
+                variant="labelMedium"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
+                Warranty Expiry
+              </Text>
+              <Text
+                variant="titleLarge"
+                style={{ fontWeight: "bold", color: theme.colors.onSurface }}
+              >
+                {asset.warrantyDate || "No Expiry"}
+              </Text>
+            </View>
+            <Surface
+              style={[
+                styles.activeBadge,
+                { backgroundColor: warrantyStatus.color },
+              ]}
+              elevation={0}
+            >
+              <Text style={styles.badgeText}>{warrantyStatus.label}</Text>
+            </Surface>
+          </View>
+        </Card.Content>
+      </Card>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  infoCard: { marginBottom: 15, borderRadius: 12 },
+  cardTitle: { fontWeight: "bold" },
+  infoRow: { flexDirection: "row", alignItems: "center", marginBottom: 12 },
+  rowIcon: { margin: 0, marginRight: 10 },
+  warrantyHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  activeBadge: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 6 },
+  badgeText: { color: "#fff", fontSize: 12, fontWeight: "bold" },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\asset-detail\QRCodeCard.tsx
+====================================
+import React from "react";
+import { StyleSheet, View } from "react-native";
+import { Card, Text, useTheme } from "react-native-paper";
+import QRCode from "react-native-qrcode-svg";
+
+interface QRCodeCardProps {
+  serialNumber: string;
+}
+
+export const QRCodeCard = ({ serialNumber }: QRCodeCardProps) => {
+  const theme = useTheme();
+
+  return (
+    <Card style={styles.qrCard} elevation={1}>
+      <Card.Content style={styles.qrContent}>
+        <View style={styles.headerRow}>
+          <View>
+            <Text
+              variant="titleMedium"
+              style={[styles.qrTitle, { color: theme.colors.onSurface }]}
+            >
+              Asset QR Code
+            </Text>
+            <Text
+              variant="bodySmall"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
+              Scan for quick access to asset
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.qrWrapper}>
+          <QRCode
+            value={serialNumber}
+            size={180}
+            color="black"
+            backgroundColor="white"
+          />
+        </View>
+
+        <Text variant="labelMedium" style={styles.qrFooter}>
+          SN: {serialNumber}
+        </Text>
+        <Text variant="labelMedium" style={styles.qrFooter}>
+          Use mobile app to scan and view details
+        </Text>
+      </Card.Content>
+    </Card>
+  );
+};
+
+const styles = StyleSheet.create({
+  qrCard: {
+    borderRadius: 12,
+    marginBottom: 20,
+  },
+  qrContent: {
+    alignItems: "center",
+    paddingVertical: 15,
+  },
+  headerRow: {
+    alignSelf: "flex-start",
+    marginBottom: 20,
+  },
+  qrTitle: {
+    fontWeight: "bold",
+  },
+  qrWrapper: {
+    padding: 20,
+    backgroundColor: "white",
+    borderRadius: 12,
+    // Add a slight shadow specifically for the QR white box
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  qrFooter: {
+    marginTop: 15,
+    color: "#666",
+    letterSpacing: 1,
+  },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\asset-detail\StatusBanner.tsx
+====================================
+import React from "react";
+import { StyleSheet, View } from "react-native";
+import {
+  Button,
+  IconButton,
+  Surface,
+  Text,
+  useTheme,
+} from "react-native-paper";
+
+interface StatusBannerProps {
+  status: string;
+  onStatusChange: () => void;
+}
+
+export const StatusBanner = ({ status, onStatusChange }: StatusBannerProps) => {
+  const theme = useTheme();
+
+  const isStatusActive = status === "Active";
+
+  const backgroundColor = isStatusActive
+    ? theme.dark
+      ? "#1b3320"
+      : "#e8f5e9"
+    : theme.dark
+      ? "#3c1b1b"
+      : "#ffebee";
+
+  const iconColor = isStatusActive ? "#4caf50" : "#ef5350";
+  const labelColor = isStatusActive ? "#81c784" : "#e57373";
+
+  return (
+    <Surface style={[styles.statusBanner, { backgroundColor }]} elevation={0}>
+      <View style={styles.statusLeft}>
+        <IconButton
+          icon={isStatusActive ? "shield-check" : "alert-circle"}
+          iconColor={iconColor}
+          size={34}
+        />
+        <View>
+          <Text variant="labelLarge" style={{ color: labelColor }}>
+            Current Status
+          </Text>
+          <Text variant="headlineSmall" style={styles.statusText}>
+            {status}
+          </Text>
+        </View>
+      </View>
+
+      <Button
+        mode="contained"
+        buttonColor={isStatusActive ? "#d32f2f" : "#2e7d32"}
+        textColor="white"
+        labelStyle={styles.buttonLabel}
+        onPress={onStatusChange}
+      >
+        {isStatusActive ? "Report Stolen" : "Mark Active"}
+      </Button>
+    </Surface>
+  );
+};
+
+const styles = StyleSheet.create({
+  statusBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: 15,
+    borderRadius: 15,
+    marginBottom: 20,
+  },
+  statusLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  statusText: {
+    fontWeight: "bold",
+    color: "#fff",
+  },
+  buttonLabel: {
+    fontSize: 12,
+    fontWeight: "bold",
+  },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\asset-list\form-sections\AssignmentSection.tsx
+====================================
+import React from "react";
+import { Card, TextInput, Text } from "react-native-paper";
+
+export const AssignmentSection = ({ form, updateField }: any) => (
+  <Card style={{ marginBottom: 16 }} elevation={1}>
+    <Card.Content>
+      <Text variant="titleMedium" style={{ fontWeight: "bold", marginBottom: 12 }}>
+        Assignment Details
+      </Text>
+
+      <TextInput
+        label="Assigned To"
+        value={form.assignedTo}
+        onChangeText={(t) => updateField("assignedTo", t)}
+        mode="outlined"
+        style={{ marginBottom: 12 }}
+      />
+
+      <TextInput
+        label="Department"
+        value={form.department}
+        onChangeText={(t) => updateField("department", t)}
+        mode="outlined"
+        style={{ marginBottom: 12 }}
+      />
+
+      <TextInput
+        label="Location"
+        value={form.location}
+        onChangeText={(t) => updateField("location", t)}
+        mode="outlined"
+        style={{ marginBottom: 12 }}
+      />
+    </Card.Content>
+  </Card>
+);
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\asset-list\form-sections\BasicInfoSection.tsx
+====================================
+import { STATUS_OPTIONS } from "@/constants/AssetConstants";
+import React, { useState } from "react";
+import { Keyboard, Pressable, View } from "react-native";
+import { Card, Menu, Text, TextInput } from "react-native-paper";
+
+export const BasicInfoSection = ({ form, updateField }: any) => {
+  const [statusVisible, setStatusVisible] = useState(false);
+
+  return (
+    <Card style={{ marginBottom: 16 }} elevation={1}>
+      <Card.Content>
+        <Text
+          variant="titleMedium"
+          style={{ fontWeight: "bold", marginBottom: 12 }}
+        >
+          Basic Information
+        </Text>
+
+        <TextInput
+          label="Serial Number *"
+          value={form.serialNumber}
+          onChangeText={(t) => updateField("serialNumber", t)}
+          mode="outlined"
+          style={{ marginBottom: 12 }}
+        />
+
+        <TextInput
+          label="Model *"
+          value={form.model}
+          onChangeText={(t) => updateField("model", t)}
+          mode="outlined"
+          style={{ marginBottom: 12 }}
+        />
+
+        <Menu
+          visible={statusVisible}
+          onDismiss={() => setStatusVisible(false)}
+          anchor={
+            <Pressable
+              onPress={() => {
+                Keyboard.dismiss();
+                setStatusVisible(true);
+              }}
+            >
+              <View pointerEvents="none">
+                <TextInput
+                  label="Status"
+                  value={form.status}
+                  mode="outlined"
+                  right={<TextInput.Icon icon="chevron-down" />}
+                />
+              </View>
+            </Pressable>
+          }
+        >
+          {STATUS_OPTIONS.map((opt) => (
+            <Menu.Item
+              key={opt}
+              onPress={() => {
+                updateField("status", opt);
+                setStatusVisible(false);
+              }}
+              title={opt}
+            />
+          ))}
+        </Menu>
+      </Card.Content>
+    </Card>
+  );
+};
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\asset-list\form-sections\InvoiceSection.tsx
+====================================
+import React, { useState } from "react";
+import { Image, StyleSheet, View } from "react-native";
+import {
+  Button,
+  Card,
+  Divider,
+  IconButton,
+  Menu,
+  Text,
+  useTheme,
+} from "react-native-paper";
+
+export const InvoiceSection = ({ image, pickImage, removeImage }: any) => {
+  const [menuVisible, setMenuVisible] = useState(false);
+  const theme = useTheme();
+
+  return (
+    <Card
+      style={[
+        styles.aiCard,
+        { backgroundColor: theme.colors.elevation.level2 },
+      ]}
+      elevation={2}
+    >
+      <Card.Content>
+        <View style={styles.aiContent}>
+          <IconButton
+            icon="file-document-outline"
+            size={30}
+            iconColor={theme.colors.primary}
+          />
+          <View style={{ flex: 1 }}>
+            <Text variant="titleMedium" style={{ fontWeight: "bold" }}>
+              AI Invoice Upload
+            </Text>
+            <Text variant="bodySmall">OCR parsing will auto-fill details.</Text>
+          </View>
+          <Menu
+            visible={menuVisible}
+            onDismiss={() => setMenuVisible(false)}
+            anchor={
+              <Button mode="outlined" onPress={() => setMenuVisible(true)}>
+                Upload
+              </Button>
+            }
+          >
+            <Menu.Item
+              onPress={() => {
+                pickImage(false);
+                setMenuVisible(false);
+              }}
+              title="Gallery"
+              leadingIcon="image"
+            />
+            <Menu.Item
+              onPress={() => {
+                pickImage(true);
+                setMenuVisible(false);
+              }}
+              title="Camera"
+              leadingIcon="camera"
+            />
+          </Menu>
+        </View>
+
+        {image && (
+          <View style={{ marginTop: 10, alignItems: "center" }}>
+            <Divider style={{ width: "100%", marginVertical: 12 }} />
+            <Image source={{ uri: image }} style={styles.previewImage} />
+            <Button
+              compact
+              onPress={removeImage}
+              textColor={theme.colors.error}
+            >
+              Remove Image
+            </Button>
+          </View>
+        )}
+      </Card.Content>
+    </Card>
+  );
+};
+
+const styles = StyleSheet.create({
+  aiCard: {
+    marginBottom: 20,
+    borderRadius: 12,
+    borderStyle: "dashed",
+    borderWidth: 1,
+    borderColor: "#555",
+  },
+  aiContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  previewImage: {
+    width: "100%",
+    height: 200,
+    borderRadius: 8,
+    resizeMode: "contain",
+    backgroundColor: "#000",
+  },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\asset-list\form-sections\WarrantySection.tsx
+====================================
+import DateTimePicker from "@react-native-community/datetimepicker";
+import React from "react";
+import { Platform, StyleSheet, View } from "react-native";
+import { Button, Card, Text, TextInput } from "react-native-paper";
+
+interface WarrantySectionProps {
+  form: any;
+  updateField: (field: any, value: any) => void;
+  showPurchasePicker: boolean;
+  setShowPurchasePicker: (val: boolean) => void;
+  showWarrantyPicker: boolean;
+  setShowWarrantyPicker: (val: boolean) => void;
+  triggerPicker: (type: "purchase" | "warranty") => void;
+}
+
+export const WarrantySection = ({
+  form,
+  updateField,
+  showPurchasePicker,
+  setShowPurchasePicker,
+  showWarrantyPicker,
+  setShowWarrantyPicker,
+  triggerPicker,
+}: WarrantySectionProps) => {
+  const onDateChange = (
+    event: any,
+    selectedDate?: Date,
+    isWarranty = false,
+  ) => {
+    if (Platform.OS === "android") {
+      isWarranty ? setShowWarrantyPicker(false) : setShowPurchasePicker(false);
+    }
+
+    if (selectedDate) {
+      const formatted = selectedDate.toISOString().split("T")[0];
+      updateField(isWarranty ? "warrantyDate" : "purchaseDate", formatted);
+    }
+  };
+
+  return (
+    <Card style={styles.card} elevation={1}>
+      <Card.Content>
+        <Text variant="titleMedium" style={styles.sectionHeader}>
+          Purchase & Warranty
+        </Text>
+
+        <TextInput
+          label="Purchase Date"
+          value={form.purchaseDate}
+          mode="outlined"
+          placeholder="YYYY-MM-DD"
+          style={styles.input}
+          showSoftInputOnFocus={false}
+          onPressIn={() => triggerPicker("purchase")}
+          right={
+            <TextInput.Icon
+              icon="calendar"
+              onPress={() => triggerPicker("purchase")}
+            />
+          }
+        />
+
+        {showPurchasePicker && (
+          <View style={styles.pickerWrapper}>
+            <DateTimePicker
+              value={
+                form.purchaseDate ? new Date(form.purchaseDate) : new Date()
+              }
+              mode="date"
+              display={Platform.OS === "ios" ? "spinner" : "default"}
+              onChange={(e, d) => onDateChange(e, d, false)}
+            />
+            {Platform.OS === "ios" && (
+              <Button onPress={() => setShowPurchasePicker(false)}>
+                Confirm Date
+              </Button>
+            )}
+          </View>
+        )}
+
+        <TextInput
+          label="Warranty Expiry"
+          value={form.warrantyDate}
+          mode="outlined"
+          placeholder="YYYY-MM-DD"
+          style={styles.input}
+          showSoftInputOnFocus={false}
+          onPressIn={() => triggerPicker("warranty")}
+          right={
+            <TextInput.Icon
+              icon="calendar"
+              onPress={() => triggerPicker("warranty")}
+            />
+          }
+        />
+
+        {showWarrantyPicker && (
+          <View style={styles.pickerWrapper}>
+            <DateTimePicker
+              value={
+                form.warrantyDate ? new Date(form.warrantyDate) : new Date()
+              }
+              mode="date"
+              display={Platform.OS === "ios" ? "spinner" : "default"}
+              onChange={(e, d) => onDateChange(e, d, true)}
+            />
+            {Platform.OS === "ios" && (
+              <Button onPress={() => setShowWarrantyPicker(false)}>
+                Confirm Date
+              </Button>
+            )}
+          </View>
+        )}
+      </Card.Content>
+    </Card>
+  );
+};
+
+const styles = StyleSheet.create({
+  card: {
+    marginBottom: 16,
+    borderRadius: 12, 
+  },
+  sectionHeader: {
+    fontWeight: "bold",
+    marginBottom: 12,
+  },
+  input: {
+    marginBottom: 12,
+  },
+  pickerWrapper: {
+    marginBottom: 10,
+  },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\asset-list\AssetForm.tsx
+====================================
+import DateTimePicker from "@react-native-community/datetimepicker";
+import * as ImagePicker from "expo-image-picker";
+import React, { useState } from "react";
+import {
+  Image,
+  Keyboard,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import {
+  Button,
+  Card,
+  Divider,
+  IconButton,
+  Menu,
+  Text,
+  TextInput,
+  useTheme,
+} from "react-native-paper";
+
+export interface AssetFormData {
+  sn: string;
+  model: string;
+  status: string;
+  user: string;
+  dept: string;
+  loc: string;
+  purchaseDate: string;
+  warrantyDate: string;
+  image: string | null;
+}
+
+interface Props {
+  initialData?: AssetFormData;
+  onSubmit: (data: AssetFormData) => void;
+  onCancel: () => void;
+  submitLabel: string;
+}
+
+export default function AssetForm({
+  initialData,
+  onSubmit,
+  onCancel,
+  submitLabel,
+}: Props) {
+  const theme = useTheme();
+
+  const [form, setForm] = useState<AssetFormData>(
+    initialData || {
+      sn: "",
+      model: "",
+      status: "Active",
+      user: "",
+      dept: "",
+      loc: "",
+      purchaseDate: "",
+      warrantyDate: "",
+      image: null,
+    },
+  );
+
+  const [statusVisible, setStatusVisible] = useState(false);
+  const [showPurchasePicker, setShowPurchasePicker] = useState(false);
+  const [showWarrantyPicker, setShowWarrantyPicker] = useState(false);
+  const [aiMenuVisible, setAiMenuVisible] = useState(false);
+
+  const isFormValid = form.sn.trim() !== "" && form.model.trim() !== "";
+
+  const triggerPicker = (picker: "purchase" | "warranty") => {
+    Keyboard.dismiss();
+    setTimeout(() => {
+      if (picker === "purchase") setShowPurchasePicker(true);
+      else setShowWarrantyPicker(true);
+    }, 150);
+  };
+
+  const pickImage = async (useCamera: boolean) => {
+    setAiMenuVisible(false);
+    let result = useCamera
+      ? await ImagePicker.launchCameraAsync({ allowsEditing: true, quality: 1 })
+      : await ImagePicker.launchImageLibraryAsync({
+          allowsEditing: true,
+          quality: 1,
+        });
+    if (!result.canceled) setForm({ ...form, image: result.assets[0].uri });
+  };
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.scrollContent}
+      keyboardShouldPersistTaps="handled"
+    >
+      {/* AI Upload Card */}
+      <Card
+        style={[
+          styles.card,
+          styles.aiCard,
+          { backgroundColor: theme.colors.elevation.level2 },
+        ]}
+        elevation={2}
+      >
+        <Card.Content>
+          <View style={styles.aiContent}>
+            <IconButton
+              icon="file-document-outline"
+              size={30}
+              iconColor={theme.colors.primary}
+            />
+            <View style={styles.aiTextContainer}>
+              <Text variant="titleMedium" style={{ fontWeight: "bold" }}>
+                Invoice Management
+              </Text>
+              <Text variant="bodySmall">Upload or update asset invoice</Text>
+            </View>
+            <Menu
+              visible={aiMenuVisible}
+              onDismiss={() => setAiMenuVisible(false)}
+              anchor={
+                <Button mode="outlined" onPress={() => setAiMenuVisible(true)}>
+                  Upload
+                </Button>
+              }
+            >
+              <Menu.Item
+                onPress={() => pickImage(false)}
+                title="Gallery"
+                leadingIcon="image"
+              />
+              <Menu.Item
+                onPress={() => pickImage(true)}
+                title="Camera"
+                leadingIcon="camera"
+              />
+            </Menu>
+          </View>
+          {form.image && (
+            <View style={styles.previewContainer}>
+              <Divider style={{ marginVertical: 12 }} />
+              <Image source={{ uri: form.image }} style={styles.previewImage} />
+              <Button
+                compact
+                onPress={() => setForm({ ...form, image: null })}
+                textColor={theme.colors.error}
+              >
+                Remove
+              </Button>
+            </View>
+          )}
+        </Card.Content>
+      </Card>
+
+      <Card style={styles.card} elevation={1}>
+        <Card.Content>
+          <Text variant="titleMedium" style={styles.sectionHeader}>
+            Basic Information
+          </Text>
+          <TextInput
+            label="Serial Number *"
+            value={form.sn}
+            onChangeText={(t) => setForm({ ...form, sn: t })}
+            mode="outlined"
+            style={styles.input}
+          />
+          <TextInput
+            label="Model *"
+            value={form.model}
+            onChangeText={(t) => setForm({ ...form, model: t })}
+            mode="outlined"
+            style={styles.input}
+          />
+
+          <Menu
+            visible={statusVisible}
+            onDismiss={() => setStatusVisible(false)}
+            anchor={
+              <Pressable
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setStatusVisible(true);
+                }}
+              >
+                <View pointerEvents="none">
+                  <TextInput
+                    label="Status"
+                    value={form.status}
+                    mode="outlined"
+                    right={<TextInput.Icon icon="chevron-down" />}
+                  />
+                </View>
+              </Pressable>
+            }
+          >
+            {["Active", "Stolen"].map((opt) => (
+              <Menu.Item
+                key={opt}
+                onPress={() => {
+                  setForm({ ...form, status: opt });
+                  setStatusVisible(false);
+                }}
+                title={opt}
+              />
+            ))}
+          </Menu>
+        </Card.Content>
+      </Card>
+
+      <Card style={styles.card} elevation={1}>
+        <Card.Content>
+          <Text variant="titleMedium" style={styles.sectionHeader}>
+            Assignment & Dates
+          </Text>
+          <TextInput
+            label="Assigned To"
+            value={form.user}
+            onChangeText={(t) => setForm({ ...form, user: t })}
+            mode="outlined"
+            style={styles.input}
+          />
+          <TextInput
+            label="Purchase Date (YYYY-MM-DD)"
+            value={form.purchaseDate}
+            onChangeText={(t) => setForm({ ...form, purchaseDate: t })}
+            mode="outlined"
+            style={styles.input}
+            right={
+              <TextInput.Icon
+                icon="calendar"
+                onPress={() => triggerPicker("purchase")}
+              />
+            }
+          />
+          {showPurchasePicker && (
+            <DateTimePicker
+              value={new Date()}
+              mode="date"
+              display={Platform.OS === "ios" ? "spinner" : "default"}
+              onChange={(e, d) => {
+                setShowPurchasePicker(false);
+                if (d)
+                  setForm({
+                    ...form,
+                    purchaseDate: d.toISOString().split("T")[0],
+                  });
+              }}
+            />
+          )}
+        </Card.Content>
+      </Card>
+
+      <View style={styles.bottomActions}>
+        <Button mode="outlined" onPress={onCancel} style={styles.bottomButton}>
+          Cancel
+        </Button>
+        <Button
+          mode="contained"
+          disabled={!isFormValid}
+          onPress={() => onSubmit(form)}
+          style={styles.bottomButton}
+        >
+          {submitLabel}
+        </Button>
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  scrollContent: { padding: 16, paddingBottom: 40 },
+  card: { marginBottom: 16, borderRadius: 12 },
+  sectionHeader: { fontWeight: "bold", marginBottom: 12 },
+  input: { marginBottom: 12 },
+  aiCard: { borderStyle: "dashed", borderWidth: 1, borderColor: "#555" },
+  aiContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  aiTextContainer: { flex: 1, marginRight: 8 },
+  previewContainer: { alignItems: "center" },
+  previewImage: {
+    width: "100%",
+    height: 150,
+    borderRadius: 8,
+    resizeMode: "contain",
+  },
+  bottomActions: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 12,
+    marginTop: 10,
+  },
+  bottomButton: { flex: 1, borderRadius: 8 },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\asset-list\AssetSearchBar.tsx
+====================================
+import React, { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { Button, Menu, TextInput } from "react-native-paper";
+
+interface AssetSearchBarProps {
+  searchQuery: string;
+  setSearchQuery: (query: string) => void;
+  filter: string;
+  setFilter: (filter: string) => void;
+  onScanPress: () => void;
+}
+
+export default function AssetSearchBar({
+  searchQuery,
+  setSearchQuery,
+  filter,
+  setFilter,
+  onScanPress,
+}: AssetSearchBarProps) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.searchRow}>
+        <TextInput
+          mode="outlined"
+          placeholder="Search assets..."
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          left={<TextInput.Icon icon="magnify" />}
+          style={styles.searchInput}
+        />
+
+        <Menu
+          visible={visible}
+          onDismiss={() => setVisible(false)}
+          anchor={
+            <Button
+              mode="outlined"
+              onPress={() => setVisible(true)}
+              style={styles.filterButton}
+              icon="filter-variant"
+            >
+              {filter}
+            </Button>
+          }
+        >
+          {["All", "Active", "Stolen"].map((option) => (
+            <Menu.Item
+              key={option}
+              onPress={() => {
+                setFilter(option);
+                setVisible(false);
+              }}
+              title={option}
+            />
+          ))}
+        </Menu>
+      </View>
+
+      <Button
+        mode="contained-tonal"
+        icon="qrcode-scan"
+        onPress={onScanPress}
+        style={styles.qrButton}
+      >
+        Scan QR code to search
+      </Button>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    marginBottom: 20,
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 15,
+  },
+  searchInput: {
+    flex: 1,
+    height: 45,
+  },
+  filterButton: {
+    height: 45,
+    justifyContent: "center",
+  },
+  qrButton: {
+    borderRadius: 8,
+  },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\asset-list\AssetTable.tsx
+====================================
+import React from "react";
+import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Surface, Text, useTheme } from "react-native-paper";
+
+interface Asset {
+  serialNumber: string;
+  model: string;
+  assignedTo: string;
+  department: string;
+  location: string;
+  status: string;
+}
+
+interface AssetTableProps {
+  assets: Asset[];
+  onAssetPress: (serialNumber: string) => void;
+}
+
+export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
+  const theme = useTheme();
+
+  return (
+    <Surface
+      style={[
+        styles.tableContainer,
+        { backgroundColor: theme.colors.elevation.level1 },
+      ]}
+      elevation={1}
+    >
+      <ScrollView horizontal showsHorizontalScrollIndicator={true}>
+        <View>
+          <View
+            style={[
+              styles.tableRow,
+              styles.tableHeader,
+              { borderBottomColor: theme.colors.outlineVariant },
+            ]}
+          >
+            <Text style={[styles.cell, styles.headerCell, { width: 120 }]}>
+              Serial Number
+            </Text>
+            <Text style={[styles.cell, styles.headerCell, { width: 180 }]}>
+              Model
+            </Text>
+            <Text style={[styles.cell, styles.headerCell, { width: 140 }]}>
+              Assigned To
+            </Text>
+            <Text style={[styles.cell, styles.headerCell, { width: 120 }]}>
+              Department
+            </Text>
+            <Text style={[styles.cell, styles.headerCell, { width: 180 }]}>
+              Location
+            </Text>
+            <Text style={[styles.cell, styles.headerCell, { width: 100 }]}>
+              Status
+            </Text>
+          </View>
+
+          {assets.map((item, index) => (
+            <TouchableOpacity
+              key={index}
+              onPress={() => onAssetPress(item.serialNumber)}
+              style={[
+                styles.tableRow,
+                { borderBottomColor: theme.colors.outlineVariant },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.cell,
+                  { width: 120, color: theme.colors.onSurface },
+                ]}
+              >
+                {item.serialNumber}
+              </Text>
+              <Text
+                style={[
+                  styles.cell,
+                  { width: 180, color: theme.colors.onSurface },
+                ]}
+              >
+                {item.model}
+              </Text>
+              <Text
+                style={[
+                  styles.cell,
+                  { width: 140, color: theme.colors.onSurface },
+                ]}
+              >
+                {item.assignedTo}
+              </Text>
+              <Text
+                style={[
+                  styles.cell,
+                  { width: 120, color: theme.colors.onSurface },
+                ]}
+              >
+                {item.department}
+              </Text>
+              <Text
+                style={[
+                  styles.cell,
+                  { width: 180, color: theme.colors.onSurface },
+                ]}
+              >
+                {item.location}
+              </Text>
+              <View style={[styles.statusBadge, { width: 100 }]}>
+                <Surface
+                  style={[
+                    styles.badge,
+                    { backgroundColor: theme.colors.primaryContainer },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      color: theme.colors.onPrimaryContainer,
+                      fontSize: 12,
+                    }}
+                  >
+                    {item.status}
+                  </Text>
+                </Surface>
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </ScrollView>
+    </Surface>
+  );
+}
+
+const styles = StyleSheet.create({
+  tableContainer: {
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  tableRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 15,
+    borderBottomWidth: 1,
+  },
+  tableHeader: {
+    backgroundColor: "rgba(255,255,255,0.03)",
+  },
+  cell: {
+    paddingHorizontal: 15,
+    fontSize: 14,
+  },
+  headerCell: {
+    fontWeight: "bold",
+    color: "#888",
+  },
+  statusBadge: {
+    paddingHorizontal: 15,
+  },
+  badge: {
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+});
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\asset-list\ScannerModal.tsx
+====================================
+import {
+  BarcodeScanningResult,
+  CameraView,
+  useCameraPermissions,
+} from "expo-camera";
+import { useEffect, useState } from "react";
+import { Modal, StyleSheet, View } from "react-native";
+import { Button, Text } from "react-native-paper";
+
+interface ScannerModalProps {
+  visible: boolean;
+  onClose: () => void;
+  onScan: (data: { data: string }) => void;
+}
+
+export default function ScannerModal({
+  visible,
+  onClose,
+  onScan,
+}: ScannerModalProps) {
+  const [permission, requestPermission] = useCameraPermissions();
+  const [isScanned, setIsScanned] = useState(false);
+
+  // Reset scan debounce whenever the modal opens
+  useEffect(() => {
+    if (visible) {
+      setIsScanned(false);
+      if (!permission?.granted) {
+        requestPermission();
+      }
+    }
+  }, [visible]);
+
+  const handleBarcodeScanned = (result: BarcodeScanningResult) => {
+    if (isScanned) return;
+    setIsScanned(true);
+    onScan({ data: result.data });
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent={false}
+      onRequestClose={onClose}
+    >
+      <View style={styles.scannerContainer}>
+        {!permission?.granted ? (
+          <View style={styles.permissionContainer}>
+            <Text variant="bodyLarge" style={styles.permissionText}>
+              Camera permission is required to scan QR codes.
+            </Text>
+            <Button
+              mode="contained"
+              onPress={requestPermission}
+              style={styles.permissionButton}
+            >
+              Grant Permission
+            </Button>
+            <Button mode="text" textColor="white" onPress={onClose}>
+              Cancel
+            </Button>
+          </View>
+        ) : (
+          <>
+            <CameraView
+              style={StyleSheet.absoluteFill}
+              onBarcodeScanned={isScanned ? undefined : handleBarcodeScanned}
+              barcodeScannerSettings={{
+                barcodeTypes: ["qr"],
+              }}
+            />
+
+            <View style={styles.scannerOverlay}>
+              <View style={styles.topTextContainer}>
+                <Text variant="titleLarge" style={styles.scannerText}>
+                  Scan Asset QR Code
+                </Text>
+                <Text variant="bodyMedium" style={styles.scannerSubText}>
+                  Align the code within the frame to search
+                </Text>
+              </View>
+
+              {/* Aiming Reticle */}
+              <View style={styles.targetFrame}>
+                <View style={[styles.corner, styles.topLeft]} />
+                <View style={[styles.corner, styles.topRight]} />
+                <View style={[styles.corner, styles.bottomLeft]} />
+                <View style={[styles.corner, styles.bottomRight]} />
+              </View>
+
+              <Button
+                mode="contained"
+                onPress={onClose}
+                style={styles.scannerCloseButton}
+                buttonColor="rgba(255, 255, 255, 0.25)"
+                textColor="white"
+              >
+                Cancel
+              </Button>
+            </View>
+          </>
+        )}
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  scannerContainer: {
+    flex: 1,
+    backgroundColor: "black",
+  },
+  scannerOverlay: {
+    flex: 1,
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 70,
+    backgroundColor: "rgba(0,0,0,0.45)",
+  },
+  topTextContainer: {
+    alignItems: "center",
+    paddingHorizontal: 20,
+  },
+  scannerText: {
+    color: "white",
+    fontWeight: "bold",
+    textAlign: "center",
+    marginBottom: 8,
+  },
+  scannerSubText: {
+    color: "rgba(255, 255, 255, 0.75)",
+    textAlign: "center",
+  },
+  targetFrame: {
+    width: 240,
+    height: 240,
+    position: "relative",
+  },
+  corner: {
+    position: "absolute",
+    width: 32,
+    height: 32,
+    borderColor: "#38bdf8",
+  },
+  topLeft: {
+    top: 0,
+    left: 0,
+    borderTopWidth: 4,
+    borderLeftWidth: 4,
+    borderTopLeftRadius: 8,
+  },
+  topRight: {
+    top: 0,
+    right: 0,
+    borderTopWidth: 4,
+    borderRightWidth: 4,
+    borderTopRightRadius: 8,
+  },
+  bottomLeft: {
+    bottom: 0,
+    left: 0,
+    borderBottomWidth: 4,
+    borderLeftWidth: 4,
+    borderBottomLeftRadius: 8,
+  },
+  bottomRight: {
+    bottom: 0,
+    right: 0,
+    borderBottomWidth: 4,
+    borderRightWidth: 4,
+    borderBottomRightRadius: 8,
+  },
+  scannerCloseButton: {
+    width: 180,
+    borderRadius: 30,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.5)",
+  },
+  permissionContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
+  permissionText: {
+    color: "white",
+    textAlign: "center",
+    marginBottom: 20,
+  },
+  permissionButton: {
+    marginBottom: 12,
+  },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\ui\collapsible.tsx
+====================================
+import { PropsWithChildren, useState } from 'react';
+import { StyleSheet, TouchableOpacity } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { IconSymbol } from '@/components/ui/icon-symbol';
+import { Colors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+
+export function Collapsible({ children, title }: PropsWithChildren & { title: string }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const theme = useColorScheme() ?? 'light';
+
+  return (
+    <ThemedView>
+      <TouchableOpacity
+        style={styles.heading}
+        onPress={() => setIsOpen((value) => !value)}
+        activeOpacity={0.8}>
+        <IconSymbol
+          name="chevron.right"
+          size={18}
+          weight="medium"
+          color={theme === 'light' ? Colors.light.icon : Colors.dark.icon}
+          style={{ transform: [{ rotate: isOpen ? '90deg' : '0deg' }] }}
+        />
+
+        <ThemedText type="defaultSemiBold">{title}</ThemedText>
+      </TouchableOpacity>
+      {isOpen && <ThemedView style={styles.content}>{children}</ThemedView>}
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  heading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  content: {
+    marginTop: 6,
+    marginLeft: 24,
+  },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\ui\icon-symbol.ios.tsx
+====================================
+import { SymbolView, SymbolViewProps, SymbolWeight } from 'expo-symbols';
+import { StyleProp, ViewStyle } from 'react-native';
+
+export function IconSymbol({
+  name,
+  size = 24,
+  color,
+  style,
+  weight = 'regular',
+}: {
+  name: SymbolViewProps['name'];
+  size?: number;
+  color: string;
+  style?: StyleProp<ViewStyle>;
+  weight?: SymbolWeight;
+}) {
+  return (
+    <SymbolView
+      weight={weight}
+      tintColor={color}
+      resizeMode="scaleAspectFit"
+      name={name}
+      style={[
+        {
+          width: size,
+          height: size,
+        },
+        style,
+      ]}
+    />
+  );
+}
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\ui\icon-symbol.tsx
+====================================
+// Fallback for using MaterialIcons on Android and web.
+
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { SymbolWeight, SymbolViewProps } from 'expo-symbols';
+import { ComponentProps } from 'react';
+import { OpaqueColorValue, type StyleProp, type TextStyle } from 'react-native';
+
+type IconMapping = Record<SymbolViewProps['name'], ComponentProps<typeof MaterialIcons>['name']>;
+type IconSymbolName = keyof typeof MAPPING;
+
+/**
+ * Add your SF Symbols to Material Icons mappings here.
+ * - see Material Icons in the [Icons Directory](https://icons.expo.fyi).
+ * - see SF Symbols in the [SF Symbols](https://developer.apple.com/sf-symbols/) app.
+ */
+const MAPPING = {
+  'house.fill': 'home',
+  'paperplane.fill': 'send',
+  'chevron.left.forwardslash.chevron.right': 'code',
+  'chevron.right': 'chevron-right',
+} as IconMapping;
+
+/**
+ * An icon component that uses native SF Symbols on iOS, and Material Icons on Android and web.
+ * This ensures a consistent look across platforms, and optimal resource usage.
+ * Icon `name`s are based on SF Symbols and require manual mapping to Material Icons.
+ */
+export function IconSymbol({
+  name,
+  size = 24,
+  color,
+  style,
+}: {
+  name: IconSymbolName;
+  size?: number;
+  color: string | OpaqueColorValue;
+  style?: StyleProp<TextStyle>;
+  weight?: SymbolWeight;
+}) {
+  return <MaterialIcons color={color} size={size} name={MAPPING[name]} style={style} />;
+}
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\external-link.tsx
+====================================
+import { Href, Link } from 'expo-router';
+import { openBrowserAsync, WebBrowserPresentationStyle } from 'expo-web-browser';
+import { type ComponentProps } from 'react';
+
+type Props = Omit<ComponentProps<typeof Link>, 'href'> & { href: Href & string };
+
+export function ExternalLink({ href, ...rest }: Props) {
+  return (
+    <Link
+      target="_blank"
+      {...rest}
+      href={href}
+      onPress={async (event) => {
+        if (process.env.EXPO_OS !== 'web') {
+          // Prevent the default behavior of linking to the default browser on native.
+          event.preventDefault();
+          // Open the link in an in-app browser.
+          await openBrowserAsync(href, {
+            presentationStyle: WebBrowserPresentationStyle.AUTOMATIC,
+          });
+        }
+      }}
+    />
+  );
+}
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\haptic-tab.tsx
+====================================
+import { BottomTabBarButtonProps } from '@react-navigation/bottom-tabs';
+import { PlatformPressable } from '@react-navigation/elements';
+import * as Haptics from 'expo-haptics';
+
+export function HapticTab(props: BottomTabBarButtonProps) {
+  return (
+    <PlatformPressable
+      {...props}
+      onPressIn={(ev) => {
+        if (process.env.EXPO_OS === 'ios') {
+          // Add a soft haptic feedback when pressing down on the tabs.
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }
+        props.onPressIn?.(ev);
+      }}
+    />
+  );
+}
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\Header.tsx
+====================================
+import { useRouter } from "expo-router";
+import * as React from "react";
+import { StyleSheet, View } from "react-native";
+import { Appbar, Avatar, Text, useTheme } from "react-native-paper";
+
+const Header = () => {
+  const theme = useTheme();
+  const router = useRouter();
+
+  const handleLogout = () => {
+    router.replace("/(auth)/login");
+  };
+
+  return (
+    <Appbar.Header
+      style={[styles.header, { backgroundColor: theme.colors.surface }]}
+    >
+      <Avatar.Image
+        size={40}
+        source={require("@/assets/images/intelliGuardLogoWithText.png")}
+        style={styles.logo}
+      />
+
+      <View style={styles.textContainer}>
+        <Text
+          variant="titleMedium"
+          style={[styles.mainTitle, { color: theme.colors.onSurface }]}
+        >
+          Intelliguard SAM
+        </Text>
+        <Text
+          variant="bodySmall"
+          style={[styles.subTitle, { color: theme.colors.onSurfaceVariant }]}
+        >
+          Smart Asset Manager
+        </Text>
+      </View>
+
+      <Appbar.Action
+        icon="logout"
+        iconColor={theme.colors.onSurface}
+        onPress={handleLogout}
+      />
+    </Appbar.Header>
+  );
+};
+
+const styles = StyleSheet.create({
+  header: {
+    paddingHorizontal: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(255, 255, 255, 0.1)",
+  },
+  logo: {
+    marginRight: 12,
+    backgroundColor: "transparent",
+  },
+  textContainer: {
+    flex: 1,
+    justifyContent: "center",
+  },
+  mainTitle: {
+    fontWeight: "bold",
+    lineHeight: 20,
+  },
+  subTitle: {
+    lineHeight: 14,
+  },
+});
+
+export default Header;
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\hello-wave.tsx
+====================================
+import Animated from 'react-native-reanimated';
+
+export function HelloWave() {
+  return (
+    <Animated.Text
+      style={{
+        fontSize: 28,
+        lineHeight: 32,
+        marginTop: -6,
+        animationName: {
+          '50%': { transform: [{ rotate: '25deg' }] },
+        },
+        animationIterationCount: 4,
+        animationDuration: '300ms',
+      }}>
+      ðŸ‘‹
+    </Animated.Text>
+  );
+}
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\parallax-scroll-view.tsx
+====================================
+import type { PropsWithChildren, ReactElement } from 'react';
+import { StyleSheet } from 'react-native';
+import Animated, {
+  interpolate,
+  useAnimatedRef,
+  useAnimatedStyle,
+  useScrollOffset,
+} from 'react-native-reanimated';
+
+import { ThemedView } from '@/components/themed-view';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useThemeColor } from '@/hooks/use-theme-color';
+
+const HEADER_HEIGHT = 250;
+
+type Props = PropsWithChildren<{
+  headerImage: ReactElement;
+  headerBackgroundColor: { dark: string; light: string };
+}>;
+
+export default function ParallaxScrollView({
+  children,
+  headerImage,
+  headerBackgroundColor,
+}: Props) {
+  const backgroundColor = useThemeColor({}, 'background');
+  const colorScheme = useColorScheme() ?? 'light';
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const scrollOffset = useScrollOffset(scrollRef);
+  const headerAnimatedStyle = useAnimatedStyle(() => {
+    return {
+      transform: [
+        {
+          translateY: interpolate(
+            scrollOffset.value,
+            [-HEADER_HEIGHT, 0, HEADER_HEIGHT],
+            [-HEADER_HEIGHT / 2, 0, HEADER_HEIGHT * 0.75]
+          ),
+        },
+        {
+          scale: interpolate(scrollOffset.value, [-HEADER_HEIGHT, 0, HEADER_HEIGHT], [2, 1, 1]),
+        },
+      ],
+    };
+  });
+
+  return (
+    <Animated.ScrollView
+      ref={scrollRef}
+      style={{ backgroundColor, flex: 1 }}
+      scrollEventThrottle={16}>
+      <Animated.View
+        style={[
+          styles.header,
+          { backgroundColor: headerBackgroundColor[colorScheme] },
+          headerAnimatedStyle,
+        ]}>
+        {headerImage}
+      </Animated.View>
+      <ThemedView style={styles.content}>{children}</ThemedView>
+    </Animated.ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  header: {
+    height: HEADER_HEIGHT,
+    overflow: 'hidden',
+  },
+  content: {
+    flex: 1,
+    padding: 32,
+    gap: 16,
+    overflow: 'hidden',
+  },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\StatCard.tsx
+====================================
+import React from "react";
+import { StyleSheet, View } from "react-native";
+import { Avatar, Card, Text, useTheme } from "react-native-paper"; // Added useTheme
+
+interface StatCardProps {
+  label: string;
+  value: string | number;
+  icon: string;
+  iconColor: string;
+  bgColor: string;
+}
+
+const StatCard = ({
+  label,
+  value,
+  icon,
+  iconColor,
+  bgColor,
+}: StatCardProps) => {
+  const theme = useTheme(); // Pull the theme into the component
+
+  return (
+    <Card style={[styles.card, { backgroundColor: theme.colors.elevation.level1 }]}>
+      <Card.Content style={styles.content}>
+        <View style={styles.textSection}>
+          <Text 
+            variant="labelMedium" 
+            style={[styles.label, { color: theme.colors.onSurfaceVariant }]}
+          >
+            {label}
+          </Text>
+          <Text 
+            variant="displaySmall" 
+            style={[styles.value, { color: theme.colors.onSurface }]}
+          >
+            {value}
+          </Text>
+        </View>
+        <Avatar.Icon
+          size={48}
+          icon={icon}
+          color={iconColor}
+          /* We keep the bgColor passed from props, but you can also use theme colors here */
+          style={[styles.iconContainer, { backgroundColor: bgColor }]}
+        />
+      </Card.Content>
+    </Card>
+  );
+};
+
+const styles = StyleSheet.create({
+  card: {
+    marginBottom: 16,
+    borderRadius: 16,
+  },
+  content: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 20,
+  },
+  textSection: {
+    flex: 1,
+  },
+  label: {
+    marginBottom: 4,
+  },
+  value: {
+    fontWeight: "bold",
+  },
+  iconContainer: {
+    borderRadius: 24,
+  },
+});
+
+export default StatCard;
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\themed-text.tsx
+====================================
+import { StyleSheet, Text, type TextProps } from 'react-native';
+
+import { useThemeColor } from '@/hooks/use-theme-color';
+
+export type ThemedTextProps = TextProps & {
+  lightColor?: string;
+  darkColor?: string;
+  type?: 'default' | 'title' | 'defaultSemiBold' | 'subtitle' | 'link';
+};
+
+export function ThemedText({
+  style,
+  lightColor,
+  darkColor,
+  type = 'default',
+  ...rest
+}: ThemedTextProps) {
+  const color = useThemeColor({ light: lightColor, dark: darkColor }, 'text');
+
+  return (
+    <Text
+      style={[
+        { color },
+        type === 'default' ? styles.default : undefined,
+        type === 'title' ? styles.title : undefined,
+        type === 'defaultSemiBold' ? styles.defaultSemiBold : undefined,
+        type === 'subtitle' ? styles.subtitle : undefined,
+        type === 'link' ? styles.link : undefined,
+        style,
+      ]}
+      {...rest}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  default: {
+    fontSize: 16,
+    lineHeight: 24,
+  },
+  defaultSemiBold: {
+    fontSize: 16,
+    lineHeight: 24,
+    fontWeight: '600',
+  },
+  title: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    lineHeight: 32,
+  },
+  subtitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+  },
+  link: {
+    lineHeight: 30,
+    fontSize: 16,
+    color: '#0a7ea4',
+  },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\components\themed-view.tsx
+====================================
+import { View, type ViewProps } from 'react-native';
+
+import { useThemeColor } from '@/hooks/use-theme-color';
+
+export type ThemedViewProps = ViewProps & {
+  lightColor?: string;
+  darkColor?: string;
+};
+
+export function ThemedView({ style, lightColor, darkColor, ...otherProps }: ThemedViewProps) {
+  const backgroundColor = useThemeColor({ light: lightColor, dark: darkColor }, 'background');
+
+  return <View style={[{ backgroundColor }, style]} {...otherProps} />;
+}
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\constants\AssetConstants.ts
+====================================
+export const STATUS_OPTIONS = ["Active", "Stolen"];
+
+export const DEFAULT_ASSET_STATE = {
+  sn: "",
+  model: "",
+  manufacturer: "",
+  status: "Active",
+  assignedTo: "",
+  department: "",
+  location: "",
+  purchaseDate: "",
+  warrantyDate: "",
+  image: null as string | null,
+};
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\constants\MockData.ts
+====================================
+export interface Asset {
+  serialNumber: string;
+  model: string;
+  assignedTo: string;
+  department: string;
+  location: string;
+  status: 'Active' | 'Stolen';
+  manufacturer?: string;
+  purchaseDate?: string;
+  warrantyDate?: string;
+}
+
+export const MOCK_ASSETS: Asset[] = [
+  { 
+    serialNumber: "SN-2024-889", 
+    model: "MacBook Pro 14-inch", 
+    manufacturer: "Apple",
+    assignedTo: "Jane Doe", 
+    department: "Marketing", 
+    location: "New York Office", 
+    status: "Active",
+    purchaseDate: "2024-01-31",
+    warrantyDate: "2027-01-31"
+  },
+  { 
+    serialNumber: "SN-1564-432", 
+    model: "TUF DASH F15", 
+    manufacturer: "ASUS",
+    assignedTo: "Ricky Urrutia", 
+    department: "SDNE", 
+    location: "Sheridan Trafalgar", 
+    status: "Active",
+    purchaseDate: "2023-05-15",
+    warrantyDate: "2025-05-15"
+  },
+  { 
+    serialNumber: "SN-8821-004", 
+    model: "iPad Pro 12.9", 
+    manufacturer: "Apple",
+    assignedTo: "Unassigned", 
+    department: "IT Storage", 
+    location: "Burlington Campus", 
+    status: "Stolen",
+    purchaseDate: "2023-11-10",
+    warrantyDate: "2024-11-10"
+  },
+];
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\constants\theme.ts
+====================================
+/**
+ * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
+ * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
+ */
+
+import { Platform } from 'react-native';
+
+const tintColorLight = '#0a7ea4';
+const tintColorDark = '#fff';
+
+export const Colors = {
+  light: {
+    text: '#11181C',
+    background: '#fff',
+    tint: tintColorLight,
+    icon: '#687076',
+    tabIconDefault: '#687076',
+    tabIconSelected: tintColorLight,
+  },
+  dark: {
+    text: '#ECEDEE',
+    background: '#151718',
+    tint: tintColorDark,
+    icon: '#9BA1A6',
+    tabIconDefault: '#9BA1A6',
+    tabIconSelected: tintColorDark,
+  },
+};
+
+export const Fonts = Platform.select({
+  ios: {
+    /** iOS `UIFontDescriptorSystemDesignDefault` */
+    sans: 'system-ui',
+    /** iOS `UIFontDescriptorSystemDesignSerif` */
+    serif: 'ui-serif',
+    /** iOS `UIFontDescriptorSystemDesignRounded` */
+    rounded: 'ui-rounded',
+    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
+    mono: 'ui-monospace',
+  },
+  default: {
+    sans: 'normal',
+    serif: 'serif',
+    rounded: 'normal',
+    mono: 'monospace',
+  },
+  web: {
+    sans: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    serif: "Georgia, 'Times New Roman', serif",
+    rounded: "'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif",
+    mono: "SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
+  },
+});
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\hooks\use-color-scheme.ts
+====================================
+export { useColorScheme } from 'react-native';
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\hooks\use-color-scheme.web.ts
+====================================
+import { useEffect, useState } from 'react';
+import { useColorScheme as useRNColorScheme } from 'react-native';
+
+/**
+ * To support static rendering, this value needs to be re-calculated on the client side for web
+ */
+export function useColorScheme() {
+  const [hasHydrated, setHasHydrated] = useState(false);
+
+  useEffect(() => {
+    setHasHydrated(true);
+  }, []);
+
+  const colorScheme = useRNColorScheme();
+
+  if (hasHydrated) {
+    return colorScheme;
+  }
+
+  return 'light';
+}
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\hooks\use-theme-color.ts
+====================================
+/**
+ * Learn more about light and dark modes:
+ * https://docs.expo.dev/guides/color-schemes/
+ */
+
+import { Colors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+
+export function useThemeColor(
+  props: { light?: string; dark?: string },
+  colorName: keyof typeof Colors.light & keyof typeof Colors.dark
+) {
+  const theme = useColorScheme() ?? 'light';
+  const colorFromProps = props[theme];
+
+  if (colorFromProps) {
+    return colorFromProps;
+  } else {
+    return Colors[theme][colorName];
+  }
+}
+
+
+====================================
+FILE: C:\Users\ricky\Documents\IntelliGuard\IntelliGuard-SAM-main\IntelliGuard-SAM-main\mobile\hooks\useAssetForm.ts
+====================================
+import { Asset } from "@/constants/MockData";
+import * as ImagePicker from "expo-image-picker";
+import { useEffect, useState } from "react";
+import { Keyboard } from "react-native";
+
+export const useAssetForm = (initialData?: Asset) => {
+  const [form, setForm] = useState<Asset>(
+    initialData || {
+      serialNumber: "",
+      model: "",
+      status: "Active",
+      assignedTo: "",
+      department: "",
+      location: "",
+      purchaseDate: "",
+      warrantyDate: "",
+      manufacturer: "",
+    },
+  );
+
+  const [image, setImage] = useState<string | null>(null);
+
+  const [showPurchasePicker, setShowPurchasePicker] = useState(false);
+  const [showWarrantyPicker, setShowWarrantyPicker] = useState(false);
+
+  useEffect(() => {
+    if (initialData) {
+      setForm(initialData);
+    }
+  }, [initialData]);
+
+  const getWarrantyInfo = (expiryDate?: string) => {
+    if (!expiryDate || expiryDate === "" || expiryDate === "yyyy-mm-dd") {
+      return { label: "No Data", color: "#666", isExpired: false };
+    }
+
+    const today = new Date();
+    const expiry = new Date(expiryDate);
+    const isExpired = expiry < today;
+
+    return {
+      label: isExpired ? "Expired" : "Active",
+      color: isExpired ? "#d32f2f" : "#2e7d32",
+      isExpired,
+    };
+  };
+
+  const updateField = (field: keyof Asset, value: any) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const triggerPicker = (type: "purchase" | "warranty") => {
+    Keyboard.dismiss();
+    setTimeout(() => {
+      if (type === "purchase") setShowPurchasePicker(true);
+      else setShowWarrantyPicker(true);
+    }, 150);
+  };
+
+  const pickImage = async (useCamera: boolean) => {
+    const options: ImagePicker.ImagePickerOptions = {
+      allowsEditing: true,
+      quality: 1,
+    };
+
+    const result = useCamera
+      ? await ImagePicker.launchCameraAsync(options)
+      : await ImagePicker.launchImageLibraryAsync(options);
+
+    if (!result.canceled) {
+      setImage(result.assets[0].uri);
+    }
+  };
+
+  const removeImage = () => setImage(null);
+
+  const isFormValid =
+    form.serialNumber.trim() !== "" && form.model.trim() !== "";
+
+  const resetForm = () => {
+    setForm({
+      serialNumber: "",
+      model: "",
+      status: "Active",
+      assignedTo: "",
+      department: "",
+      location: "",
+      purchaseDate: "",
+      warrantyDate: "",
+      manufacturer: "",
+    });
+    setImage(null);
+  };
+
+  return {
+    form,
+    image,
+    updateField,
+    pickImage,
+    removeImage,
+    isFormValid,
+    resetForm,
+    showPurchasePicker,
+    setShowPurchasePicker,
+    showWarrantyPicker,
+    setShowWarrantyPicker,
+    triggerPicker,
+    getWarrantyInfo,
+    warrantyStatus: getWarrantyInfo(form.warrantyDate),
+  };
+};
+
+

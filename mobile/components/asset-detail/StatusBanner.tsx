@@ -1,4 +1,3 @@
-import React from "react";
 import { StyleSheet, View } from "react-native";
 import {
   Button,
@@ -20,14 +19,20 @@ export const StatusBanner = ({ status, onStatusChange }: StatusBannerProps) => {
 
   const backgroundColor = isStatusActive
     ? theme.dark
-      ? "#1b3320"
+      ? "rgba(34, 197, 94, 0.16)"
       : "#e8f5e9"
     : theme.dark
-      ? "#3c1b1b"
+      ? "rgba(239, 68, 68, 0.16)"
       : "#ffebee";
 
-  const iconColor = isStatusActive ? "#4caf50" : "#ef5350";
-  const labelColor = isStatusActive ? "#81c784" : "#e57373";
+  const iconColor = isStatusActive ? "#22c55e" : "#ef4444";
+  const labelColor = isStatusActive
+    ? theme.dark
+      ? "#86efac"
+      : "#15803d"
+    : theme.dark
+      ? "#fca5a5"
+      : "#b91c1c";
 
   return (
     <Surface style={[styles.statusBanner, { backgroundColor }]} elevation={0}>
@@ -35,13 +40,18 @@ export const StatusBanner = ({ status, onStatusChange }: StatusBannerProps) => {
         <IconButton
           icon={isStatusActive ? "shield-check" : "alert-circle"}
           iconColor={iconColor}
-          size={34}
+          size={32}
+          style={styles.icon}
         />
-        <View>
-          <Text variant="labelLarge" style={{ color: labelColor }}>
+        <View style={styles.textContainer}>
+          <Text variant="labelMedium" style={{ color: labelColor }}>
             Current Status
           </Text>
-          <Text variant="headlineSmall" style={styles.statusText}>
+          <Text
+            variant="titleLarge"
+            style={[styles.statusText, { color: theme.colors.onSurface }]}
+            numberOfLines={1}
+          >
             {status}
           </Text>
         </View>
@@ -49,8 +59,9 @@ export const StatusBanner = ({ status, onStatusChange }: StatusBannerProps) => {
 
       <Button
         mode="contained"
-        buttonColor={isStatusActive ? "#d32f2f" : "#2e7d32"}
-        textColor="white"
+        buttonColor={isStatusActive ? "#dc2626" : "#16a34a"}
+        textColor="#ffffff"
+        compact
         labelStyle={styles.buttonLabel}
         onPress={onStatusChange}
       >
@@ -65,20 +76,29 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: 15,
-    borderRadius: 15,
+    padding: 14,
+    borderRadius: 14,
     marginBottom: 20,
+    gap: 8,
   },
   statusLeft: {
     flexDirection: "row",
     alignItems: "center",
+    flex: 1,
+  },
+  icon: {
+    margin: 0,
+    marginRight: 8,
+  },
+  textContainer: {
+    flexShrink: 1,
   },
   statusText: {
     fontWeight: "bold",
-    color: "#fff",
   },
   buttonLabel: {
     fontSize: 12,
     fontWeight: "bold",
+    marginHorizontal: 8,
   },
 });

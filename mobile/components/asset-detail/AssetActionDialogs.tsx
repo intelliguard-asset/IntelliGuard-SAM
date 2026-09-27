@@ -26,14 +26,19 @@ export const AssetActionDialogs = ({
   const router = useRouter();
 
   const handleConfirmDelete = () => {
-    //DATABASE TODO: Call API to delete asset by serial number
+    // DATABASE TODO: Call API to delete asset by serial number
     console.log("Database Delete Requested for:", asset.serialNumber);
     setDeleteVisible(false);
-    router.replace("/(tabs)/AssetList");
+
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/AssetList" as any);
+    }
   };
 
   const handleConfirmStatus = () => {
-    //DATABASE TODO: Call API to update asset status
+    // DATABASE TODO: Call API to update asset status
     console.log("Database Status Update Requested for:", asset.serialNumber);
     setStatusVisible(false);
   };
@@ -61,7 +66,7 @@ export const AssetActionDialogs = ({
           >
             Are you sure you want to delete{" "}
             <Text style={{ fontWeight: "bold", color: theme.colors.onSurface }}>
-              {asset.model}
+              {asset.model || "this asset"}
             </Text>
             ? This action cannot be undone.
           </Text>

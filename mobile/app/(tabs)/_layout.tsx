@@ -1,4 +1,3 @@
-import { HapticTab } from "@/components/haptic-tab";
 import Header from "@/components/Header";
 import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Colors } from "@/constants/theme";
@@ -9,6 +8,7 @@ import { StyleSheet, View } from "react-native";
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
+  const activeScheme = colorScheme === "dark" ? "dark" : "light";
 
   return (
     <View style={styles.container}>
@@ -16,11 +16,10 @@ export default function TabLayout() {
 
       <Tabs
         screenOptions={{
-          tabBarActiveTintColor: Colors[colorScheme ?? "light"].tint,
+          tabBarActiveTintColor: Colors[activeScheme].tint,
           headerShown: false,
-          tabBarButton: HapticTab,
           tabBarStyle: {
-            backgroundColor: colorScheme === "dark" ? "#121212" : "#ffffff",
+            backgroundColor: activeScheme === "dark" ? "#121212" : "#ffffff",
           },
         }}
       >
@@ -49,6 +48,7 @@ export default function TabLayout() {
           options={{
             href: null,
             title: "Add New Asset",
+            tabBarStyle: { display: "none" },
           }}
         />
 
@@ -57,6 +57,7 @@ export default function TabLayout() {
           options={{
             href: null,
             title: "Asset Details",
+            tabBarStyle: { display: "none" },
           }}
         />
 
@@ -65,6 +66,7 @@ export default function TabLayout() {
           options={{
             href: null,
             title: "Edit Asset",
+            tabBarStyle: { display: "none" },
           }}
         />
       </Tabs>

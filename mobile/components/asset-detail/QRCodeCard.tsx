@@ -1,4 +1,3 @@
-import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Card, Text, useTheme } from "react-native-paper";
 import QRCode from "react-native-qrcode-svg";
@@ -9,40 +8,45 @@ interface QRCodeCardProps {
 
 export const QRCodeCard = ({ serialNumber }: QRCodeCardProps) => {
   const theme = useTheme();
+  const qrValue = serialNumber?.trim() || "UNKNOWN";
 
   return (
     <Card style={styles.qrCard} elevation={1}>
       <Card.Content style={styles.qrContent}>
         <View style={styles.headerRow}>
-          <View>
-            <Text
-              variant="titleMedium"
-              style={[styles.qrTitle, { color: theme.colors.onSurface }]}
-            >
-              Asset QR Code
-            </Text>
-            <Text
-              variant="bodySmall"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              Scan for quick access to asset
-            </Text>
-          </View>
+          <Text
+            variant="titleMedium"
+            style={[styles.qrTitle, { color: theme.colors.onSurface }]}
+          >
+            Asset QR Code
+          </Text>
+          <Text
+            variant="bodySmall"
+            style={{ color: theme.colors.onSurfaceVariant }}
+          >
+            Scan for quick access to asset
+          </Text>
         </View>
 
         <View style={styles.qrWrapper}>
           <QRCode
-            value={serialNumber}
+            value={qrValue}
             size={180}
-            color="black"
-            backgroundColor="white"
+            color="#000000"
+            backgroundColor="#ffffff"
           />
         </View>
 
-        <Text variant="labelMedium" style={styles.qrFooter}>
-          SN: {serialNumber}
+        <Text
+          variant="labelLarge"
+          style={[styles.serialText, { color: theme.colors.onSurface }]}
+        >
+          SN: {serialNumber || "N/A"}
         </Text>
-        <Text variant="labelMedium" style={styles.qrFooter}>
+        <Text
+          variant="bodySmall"
+          style={{ color: theme.colors.onSurfaceVariant }}
+        >
           Use mobile app to scan and view details
         </Text>
       </Card.Content>
@@ -67,19 +71,19 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
   },
   qrWrapper: {
-    padding: 20,
-    backgroundColor: "white",
+    padding: 16,
+    backgroundColor: "#ffffff",
     borderRadius: 12,
-    // Add a slight shadow specifically for the QR white box
-    elevation: 4,
+    elevation: 3,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.12,
     shadowRadius: 4,
   },
-  qrFooter: {
-    marginTop: 15,
-    color: "#666",
-    letterSpacing: 1,
+  serialText: {
+    marginTop: 16,
+    marginBottom: 4,
+    fontWeight: "700",
+    letterSpacing: 0.5,
   },
 });

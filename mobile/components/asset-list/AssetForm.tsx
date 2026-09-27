@@ -1,7 +1,8 @@
-// components/asset-list/AssetForm.tsx
-import DateTimePicker from "@react-native-community/datetimepicker";
+import DateTimePicker, {
+  DateTimePickerEvent,
+} from "@react-native-community/datetimepicker";
 import * as ImagePicker from "expo-image-picker";
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   Image,
   Keyboard,
@@ -23,83 +24,126 @@ import {
 } from "react-native-paper";
 
 export interface AssetFormData {
-  sn: string;
+  serialNumber: string;
   model: string;
   status: string;
-  user: string;
-  dept: string;
-  loc: string;
+  assignedTo: string;
+  department: string;
+  location: string;
   purchaseDate: string;
   warrantyDate: string;
   image: string | null;
 }
 
 interface Props {
-  initialData?: AssetFormData;
+  initialData?: Partial<AssetFormData>;
   onSubmit: (data: AssetFormData) => void;
   onCancel: () => void;
   submitLabel: string;
+  isEdit?: boolean;
 }
+
+const formatLocalDate = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const parseDateSafely = (dateStr?: string): Date => {
+  if (!dateStr) return new Date();
+  const parsed = new Date(dateStr);
+  return isNaN(parsed.getTime()) ? new Date() : parsed;
+};
 
 export default function AssetForm({
   initialData,
   onSubmit,
   onCancel,
   submitLabel,
+  isEdit = false,
 }: Props) {
   const theme = useTheme();
 
-  const [form, setForm] = useState<AssetFormData>(
-    initialData || {
-      sn: "",
-      model: "",
-      status: "Active",
-      user: "",
-      dept: "",
-      loc: "",
-      purchaseDate: "",
-      warrantyDate: "",
-      image: null,
-    },
-  );
+  const [form, setForm] = useState<AssetFormData>({
+    serialNumber: initialData?.serialNumber || "",
+    model: initialData?.model || "",
+    status: initialData?.status || "Active",
+    assignedTo: initialData?.assignedTo || "",
+    department: initialData?.department || "",
+    location: initialData?.location || "",
+    purchaseDate: initialData?.purchaseDate || "",
+    warrantyDate: initialData?.warrantyDate || "",
+    image: initialData?.image || null,
+  });
 
   const [statusVisible, setStatusVisible] = useState(false);
   const [showPurchasePicker, setShowPurchasePicker] = useState(false);
   const [showWarrantyPicker, setShowWarrantyPicker] = useState(false);
   const [aiMenuVisible, setAiMenuVisible] = useState(false);
 
-  const isFormValid = form.sn.trim() !== "" && form.model.trim() !== "";
+  const isFormValid =
+    form.serialNumber.trim() !== "" && form.model.trim() !== "";
 
   const triggerPicker = (picker: "purchase" | "warranty") => {
     Keyboard.dismiss();
     setTimeout(() => {
       if (picker === "purchase") setShowPurchasePicker(true);
       else setShowWarrantyPicker(true);
-    }, 150);
+    }, 100);
+  };
+
+  const onDateChange = (
+    event: DateTimePickerEvent,
+    selectedDate: Date | undefined,
+    pickerType: "purchase" | "warranty",
+  ) => {
+    if (Platform.OS === "android") {
+      if (pickerType === "purchase") setShowPurchasePicker(false);
+      else setShowWarrantyPicker(false);
+    }
+
+    if (event.type === "set" && selectedDate) {
+      const formatted = formatLocalDate(selectedDate);
+      setForm((prev) => ({
+        ...prev,
+        [pickerType === "purchase" ? "purchaseDate" : "warrantyDate"]:
+          formatted,
+      }));
+    }
   };
 
   const pickImage = async (useCamera: boolean) => {
     setAiMenuVisible(false);
-    let result = useCamera
-      ? await ImagePicker.launchCameraAsync({ allowsEditing: true, quality: 1 })
-      : await ImagePicker.launchImageLibraryAsync({
-          allowsEditing: true,
-          quality: 1,
-        });
-    if (!result.canceled) setForm({ ...form, image: result.assets[0].uri });
+    const options: ImagePicker.ImagePickerOptions = {
+      allowsEditing: true,
+      quality: 0.8,
+    };
+
+    const result = useCamera
+      ? await ImagePicker.launchCameraAsync(options)
+      : await ImagePicker.launchImageLibraryAsync(options);
+
+    if (!result.canceled && result.assets?.[0]?.uri) {
+      setForm((prev) => ({ ...prev, image: result.assets[0].uri }));
+    }
   };
 
   return (
     <ScrollView
       contentContainerStyle={styles.scrollContent}
       keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
     >
-      {/* AI Upload Card */}
+      {/* Invoice Section */}
       <Card
         style={[
           styles.card,
           styles.aiCard,
-          { backgroundColor: theme.colors.elevation.level2 },
+          {
+            backgroundColor: theme.colors.elevation.level2,
+            borderColor: theme.colors.outlineVariant,
+          },
         ]}
         elevation={2}
       >
@@ -109,12 +153,24 @@ export default function AssetForm({
               icon="file-document-outline"
               size={30}
               iconColor={theme.colors.primary}
+              style={styles.noMargin}
             />
             <View style={styles.aiTextContainer}>
-              <Text variant="titleMedium" style={{ fontWeight: "bold" }}>
+              <Text
+                variant="titleMedium"
+                style={[
+                  styles.sectionHeader,
+                  { color: theme.colors.onSurface },
+                ]}
+              >
                 Invoice Management
               </Text>
-              <Text variant="bodySmall">Upload or update asset invoice</Text>
+              <Text
+                variant="bodySmall"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
+                Upload or update asset invoice
+              </Text>
             </View>
             <Menu
               visible={aiMenuVisible}
@@ -139,11 +195,17 @@ export default function AssetForm({
           </View>
           {form.image && (
             <View style={styles.previewContainer}>
-              <Divider style={{ marginVertical: 12 }} />
-              <Image source={{ uri: form.image }} style={styles.previewImage} />
+              <Divider style={styles.divider} />
+              <Image
+                source={{ uri: form.image }}
+                style={[
+                  styles.previewImage,
+                  { backgroundColor: theme.colors.surfaceVariant },
+                ]}
+              />
               <Button
                 compact
-                onPress={() => setForm({ ...form, image: null })}
+                onPress={() => setForm((prev) => ({ ...prev, image: null }))}
                 textColor={theme.colors.error}
               >
                 Remove
@@ -153,6 +215,7 @@ export default function AssetForm({
         </Card.Content>
       </Card>
 
+      {/* Basic Information */}
       <Card style={styles.card} elevation={1}>
         <Card.Content>
           <Text variant="titleMedium" style={styles.sectionHeader}>
@@ -160,15 +223,21 @@ export default function AssetForm({
           </Text>
           <TextInput
             label="Serial Number *"
-            value={form.sn}
-            onChangeText={(t) => setForm({ ...form, sn: t })}
+            value={form.serialNumber}
+            disabled={isEdit}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            onChangeText={(t) =>
+              setForm((prev) => ({ ...prev, serialNumber: t }))
+            }
             mode="outlined"
             style={styles.input}
           />
           <TextInput
             label="Model *"
             value={form.model}
-            onChangeText={(t) => setForm({ ...form, model: t })}
+            autoCapitalize="words"
+            onChangeText={(t) => setForm((prev) => ({ ...prev, model: t }))}
             mode="outlined"
             style={styles.input}
           />
@@ -188,6 +257,7 @@ export default function AssetForm({
                     label="Status"
                     value={form.status}
                     mode="outlined"
+                    editable={false}
                     right={<TextInput.Icon icon="chevron-down" />}
                   />
                 </View>
@@ -198,7 +268,7 @@ export default function AssetForm({
               <Menu.Item
                 key={opt}
                 onPress={() => {
-                  setForm({ ...form, status: opt });
+                  setForm((prev) => ({ ...prev, status: opt }));
                   setStatusVisible(false);
                 }}
                 title={opt}
@@ -208,24 +278,57 @@ export default function AssetForm({
         </Card.Content>
       </Card>
 
+      {/* Assignment Details */}
       <Card style={styles.card} elevation={1}>
         <Card.Content>
           <Text variant="titleMedium" style={styles.sectionHeader}>
-            Assignment & Dates
+            Assignment Details
           </Text>
           <TextInput
             label="Assigned To"
-            value={form.user}
-            onChangeText={(t) => setForm({ ...form, user: t })}
+            value={form.assignedTo}
+            autoCapitalize="words"
+            onChangeText={(t) =>
+              setForm((prev) => ({ ...prev, assignedTo: t }))
+            }
             mode="outlined"
             style={styles.input}
           />
           <TextInput
-            label="Purchase Date (YYYY-MM-DD)"
-            value={form.purchaseDate}
-            onChangeText={(t) => setForm({ ...form, purchaseDate: t })}
+            label="Department"
+            value={form.department}
+            autoCapitalize="words"
+            onChangeText={(t) =>
+              setForm((prev) => ({ ...prev, department: t }))
+            }
             mode="outlined"
             style={styles.input}
+          />
+          <TextInput
+            label="Location"
+            value={form.location}
+            autoCapitalize="words"
+            onChangeText={(t) => setForm((prev) => ({ ...prev, location: t }))}
+            mode="outlined"
+            style={styles.input}
+          />
+        </Card.Content>
+      </Card>
+
+      {/* Purchase & Warranty */}
+      <Card style={styles.card} elevation={1}>
+        <Card.Content>
+          <Text variant="titleMedium" style={styles.sectionHeader}>
+            Purchase & Warranty
+          </Text>
+          <TextInput
+            label="Purchase Date"
+            value={form.purchaseDate}
+            placeholder="YYYY-MM-DD"
+            mode="outlined"
+            style={styles.input}
+            showSoftInputOnFocus={false}
+            onPressIn={() => triggerPicker("purchase")}
             right={
               <TextInput.Icon
                 icon="calendar"
@@ -234,23 +337,55 @@ export default function AssetForm({
             }
           />
           {showPurchasePicker && (
-            <DateTimePicker
-              value={new Date()}
-              mode="date"
-              display={Platform.OS === "ios" ? "spinner" : "default"}
-              onChange={(e, d) => {
-                setShowPurchasePicker(false);
-                if (d)
-                  setForm({
-                    ...form,
-                    purchaseDate: d.toISOString().split("T")[0],
-                  });
-              }}
-            />
+            <View style={styles.pickerBox}>
+              <DateTimePicker
+                value={parseDateSafely(form.purchaseDate)}
+                mode="date"
+                display={Platform.OS === "ios" ? "spinner" : "default"}
+                onChange={(e, d) => onDateChange(e, d, "purchase")}
+              />
+              {Platform.OS === "ios" && (
+                <Button onPress={() => setShowPurchasePicker(false)}>
+                  Confirm Date
+                </Button>
+              )}
+            </View>
+          )}
+
+          <TextInput
+            label="Warranty Expiry"
+            value={form.warrantyDate}
+            placeholder="YYYY-MM-DD"
+            mode="outlined"
+            style={styles.input}
+            showSoftInputOnFocus={false}
+            onPressIn={() => triggerPicker("warranty")}
+            right={
+              <TextInput.Icon
+                icon="calendar"
+                onPress={() => triggerPicker("warranty")}
+              />
+            }
+          />
+          {showWarrantyPicker && (
+            <View style={styles.pickerBox}>
+              <DateTimePicker
+                value={parseDateSafely(form.warrantyDate)}
+                mode="date"
+                display={Platform.OS === "ios" ? "spinner" : "default"}
+                onChange={(e, d) => onDateChange(e, d, "warranty")}
+              />
+              {Platform.OS === "ios" && (
+                <Button onPress={() => setShowWarrantyPicker(false)}>
+                  Confirm Date
+                </Button>
+              )}
+            </View>
           )}
         </Card.Content>
       </Card>
 
+      {/* Actions */}
       <View style={styles.bottomActions}>
         <Button mode="outlined" onPress={onCancel} style={styles.bottomButton}>
           Cancel
@@ -273,20 +408,23 @@ const styles = StyleSheet.create({
   card: { marginBottom: 16, borderRadius: 12 },
   sectionHeader: { fontWeight: "bold", marginBottom: 12 },
   input: { marginBottom: 12 },
-  aiCard: { borderStyle: "dashed", borderWidth: 1, borderColor: "#555" },
+  aiCard: { borderStyle: "dashed", borderWidth: 1 },
   aiContent: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  aiTextContainer: { flex: 1, marginRight: 8 },
+  aiTextContainer: { flex: 1, marginHorizontal: 8 },
+  noMargin: { margin: 0 },
   previewContainer: { alignItems: "center" },
+  divider: { width: "100%", marginVertical: 12 },
   previewImage: {
     width: "100%",
     height: 150,
     borderRadius: 8,
     resizeMode: "contain",
   },
+  pickerBox: { marginBottom: 12 },
   bottomActions: {
     flexDirection: "row",
     justifyContent: "space-between",

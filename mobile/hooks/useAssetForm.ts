@@ -30,22 +30,31 @@ export const useAssetForm = (initialData?: Asset) => {
   }, [initialData]);
 
   const getWarrantyInfo = (expiryDate?: string) => {
-    if (!expiryDate || expiryDate === "" || expiryDate === "yyyy-mm-dd") {
-      return { label: "No Data", color: "#666", isExpired: false };
+    if (
+      !expiryDate ||
+      expiryDate.trim() === "" ||
+      expiryDate === "yyyy-mm-dd"
+    ) {
+      return { label: "No Data", color: "#6b7280", isExpired: false };
+    }
+
+    const expiry = new Date(expiryDate);
+    if (isNaN(expiry.getTime())) {
+      return { label: "Invalid Date", color: "#6b7280", isExpired: false };
     }
 
     const today = new Date();
-    const expiry = new Date(expiryDate);
     const isExpired = expiry < today;
 
     return {
       label: isExpired ? "Expired" : "Active",
-      color: isExpired ? "#d32f2f" : "#2e7d32",
+      color: isExpired ? "#dc2626" : "#16a34a",
       isExpired,
     };
   };
 
-  const updateField = (field: keyof Asset, value: any) => {
+  // Accepts any keyof Asset or general string field
+  const updateField = (field: keyof Asset | string, value: any) => {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
@@ -54,20 +63,20 @@ export const useAssetForm = (initialData?: Asset) => {
     setTimeout(() => {
       if (type === "purchase") setShowPurchasePicker(true);
       else setShowWarrantyPicker(true);
-    }, 150);
+    }, 100);
   };
 
   const pickImage = async (useCamera: boolean) => {
     const options: ImagePicker.ImagePickerOptions = {
       allowsEditing: true,
-      quality: 1,
+      quality: 0.8,
     };
 
     const result = useCamera
       ? await ImagePicker.launchCameraAsync(options)
       : await ImagePicker.launchImageLibraryAsync(options);
 
-    if (!result.canceled) {
+    if (!result.canceled && result.assets?.[0]?.uri) {
       setImage(result.assets[0].uri);
     }
   };
