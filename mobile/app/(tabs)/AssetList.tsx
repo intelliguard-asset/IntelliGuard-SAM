@@ -4,7 +4,7 @@ import ScannerModal from "@/components/asset-list/ScannerModal";
 import { MOCK_ASSETS } from "@/constants/MockData";
 import { useCameraPermissions } from "expo-camera";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { Button, Text, useTheme } from "react-native-paper";
 
@@ -15,25 +15,29 @@ export default function AssetListScreen() {
   const [filter, setFilter] = useState("All");
   const [isScannerVisible, setScannerVisible] = useState(false);
   const [permission, requestPermission] = useCameraPermissions();
-  const filteredAssets = MOCK_ASSETS.filter((asset) => {
-    const query = searchQuery.toLowerCase();
 
-    const matchesSearch =
-      asset.serialNumber.toLowerCase().includes(query) ||
-      asset.model.toLowerCase().includes(query) ||
-      asset.assignedTo.toLowerCase().includes(query) ||
-      asset.department.toLowerCase().includes(query) ||
-      asset.location.toLowerCase().includes(query);
+  const filteredAssets = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
 
-    const matchesStatus = filter === "All" || asset.status === filter;
+    return MOCK_ASSETS.filter((asset) => {
+      const matchesSearch =
+        !query ||
+        asset.serialNumber?.toLowerCase().includes(query) ||
+        asset.model?.toLowerCase().includes(query) ||
+        asset.assignedTo?.toLowerCase().includes(query) ||
+        asset.department?.toLowerCase().includes(query) ||
+        asset.location?.toLowerCase().includes(query);
 
-    return matchesSearch && matchesStatus;
-  });
+      const matchesStatus = filter === "All" || asset.status === filter;
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [searchQuery, filter]);
 
   const startScan = async () => {
     if (!permission?.granted) {
-      const { granted } = await requestPermission();
-      if (!granted) return;
+      const result = await requestPermission();
+      if (!result.granted) return;
     }
     setScannerVisible(true);
   };
@@ -41,6 +45,9 @@ export default function AssetListScreen() {
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: theme.colors.background }]}
+      contentContainerStyle={styles.scrollContent}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
     >
       <View style={styles.paddingContainer}>
         <View style={styles.headerRow}>
@@ -61,7 +68,7 @@ export default function AssetListScreen() {
           <Button
             mode="contained"
             icon="plus"
-            onPress={() => router.push("/(tabs)/AddAsset")}
+            onPress={() => router.push("/AddAsset" as any)}
             style={styles.addButton}
           >
             Add Asset
@@ -80,7 +87,7 @@ export default function AssetListScreen() {
           assets={filteredAssets}
           onAssetPress={(serialNumber) =>
             router.push({
-              pathname: "/(tabs)/asset/[id]",
+              pathname: "/asset/[id]" as any,
               params: { id: serialNumber },
             })
           }
@@ -101,6 +108,7 @@ export default function AssetListScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  scrollContent: { flexGrow: 1, paddingBottom: 32 },
   paddingContainer: { padding: 20 },
   headerRow: {
     flexDirection: "row",

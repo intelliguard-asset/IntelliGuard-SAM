@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React from "react";
+import { useMemo } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -23,7 +23,11 @@ export default function EditAssetScreen() {
   const router = useRouter();
   const theme = useTheme();
 
-  const existingAsset = MOCK_ASSETS.find((a) => a.serialNumber === id);
+  const assetId = useMemo(() => (Array.isArray(id) ? id[0] : id), [id]);
+  const existingAsset = useMemo(
+    () => MOCK_ASSETS.find((a) => a.serialNumber === assetId),
+    [assetId],
+  );
 
   const {
     form,
@@ -37,30 +41,41 @@ export default function EditAssetScreen() {
   } = useAssetForm(existingAsset);
 
   const handleExit = () => {
-    router.replace({
-      pathname: "/asset/[id]",
-      params: { id: id as string },
-    });
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace({
+        pathname: "/asset/[id]" as any,
+        params: { id: assetId ?? "" },
+      });
+    }
   };
 
   const handleSave = () => {
     console.log("Saving changes for Serial:", form.serialNumber);
-    // DATABASE TODO: updated asset info via API call
+    // DATABASE TODO: update asset info via API call
     handleExit();
   };
 
   if (!existingAsset) {
     return (
-      <View style={styles.center}>
+      <View
+        style={[styles.center, { backgroundColor: theme.colors.background }]}
+      >
         <IconButton
           icon="alert-circle"
           size={48}
           iconColor={theme.colors.error}
         />
-        <Text variant="headlineSmall">Asset Not Found</Text>
+        <Text
+          variant="headlineSmall"
+          style={{ color: theme.colors.onBackground }}
+        >
+          Asset Not Found
+        </Text>
         <Button
           mode="contained"
-          onPress={() => router.replace("/(tabs)/AssetList")}
+          onPress={() => router.replace("/AssetList" as any)}
           style={{ marginTop: 20 }}
         >
           Go Back to List
@@ -71,7 +86,7 @@ export default function EditAssetScreen() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
       style={{ flex: 1 }}
     >
       <View
@@ -138,7 +153,12 @@ export default function EditAssetScreen() {
 
 const styles = StyleSheet.create({
   mainContainer: { flex: 1 },
-  center: { flex: 1, justifyContent: "center", alignItems: "center" },
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
   subHeader: {
     flexDirection: "row",
     alignItems: "center",

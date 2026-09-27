@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useState } from "react";
+import { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { Button, IconButton, Text, useTheme } from "react-native-paper";
 
@@ -16,26 +16,45 @@ export default function AssetInfoScreen() {
   const theme = useTheme();
   const router = useRouter();
 
-  // Find asset data (Database TODO: Replace with API call/useEffect)
-  const asset = MOCK_ASSETS.find((item) => item.serialNumber === id);
+  const assetId = useMemo(() => (Array.isArray(id) ? id[0] : id), [id]);
+
+  // Find asset data
+  const asset = useMemo(
+    () => MOCK_ASSETS.find((item) => item.serialNumber === assetId),
+    [assetId],
+  );
 
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [statusVisible, setStatusVisible] = useState(false);
 
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/AssetList" as any);
+    }
+  };
+
   if (!asset) {
     return (
-      <View style={styles.errorContainer}>
+      <View
+        style={[
+          styles.errorContainer,
+          { backgroundColor: theme.colors.background },
+        ]}
+      >
         <IconButton
           icon="alert-circle"
           size={48}
           iconColor={theme.colors.error}
         />
-        <Text variant="headlineSmall">Asset Not Found</Text>
-        <Button
-          mode="contained"
-          onPress={() => router.push("/(tabs)/AssetList")}
-          style={{ marginTop: 20 }}
+        <Text
+          variant="headlineSmall"
+          style={{ color: theme.colors.onBackground }}
         >
+          Asset Not Found
+        </Text>
+        <Button mode="contained" onPress={handleBack} style={{ marginTop: 20 }}>
           Go Back to List
         </Button>
       </View>
@@ -50,11 +69,7 @@ export default function AssetInfoScreen() {
       ]}
     >
       <View style={styles.header}>
-        <IconButton
-          icon="arrow-left"
-          size={24}
-          onPress={() => router.push("/(tabs)/AssetList")}
-        />
+        <IconButton icon="arrow-left" size={24} onPress={handleBack} />
         <Text
           variant="headlineSmall"
           style={[styles.headerTitle, { color: theme.colors.onSurface }]}
@@ -73,7 +88,7 @@ export default function AssetInfoScreen() {
             icon="pencil"
             onPress={() =>
               router.push({
-                pathname: "/asset/edit",
+                pathname: "/asset/edit" as any,
                 params: { id: asset.serialNumber },
               })
             }
@@ -120,6 +135,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
+    padding: 20,
   },
   header: {
     flexDirection: "row",

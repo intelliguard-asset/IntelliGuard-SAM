@@ -35,7 +35,11 @@ export default function AddAssetScreen() {
 
   const handleExit = () => {
     resetForm();
-    router.replace("/(tabs)/AssetList");
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace("/AssetList" as any);
+    }
   };
 
   const handleCreate = () => {
@@ -46,8 +50,8 @@ export default function AddAssetScreen() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      style={styles.keyboardContainer}
     >
       <View
         style={[
@@ -58,10 +62,18 @@ export default function AddAssetScreen() {
         <View style={styles.subHeader}>
           <IconButton icon="arrow-left" size={24} onPress={handleExit} />
           <View>
-            <Text variant="headlineSmall" style={styles.title}>
+            <Text
+              variant="headlineSmall"
+              style={[styles.title, { color: theme.colors.onSurface }]}
+            >
               Add New Asset
             </Text>
-            <Text variant="bodySmall">Register a new asset in the system</Text>
+            <Text
+              variant="bodySmall"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
+              Register a new asset in the system
+            </Text>
           </View>
         </View>
 
@@ -119,15 +131,25 @@ export default function AddAssetScreen() {
 }
 
 const styles = StyleSheet.create({
-  mainContainer: { flex: 1 },
+  keyboardContainer: {
+    flex: 1,
+  },
+  mainContainer: {
+    flex: 1,
+  },
   subHeader: {
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: 12,
     paddingHorizontal: 8,
   },
-  title: { fontWeight: "bold" },
-  scrollContent: { padding: 16, paddingBottom: 40 },
+  title: {
+    fontWeight: "bold",
+  },
+  scrollContent: {
+    padding: 16,
+    paddingBottom: 40,
+  },
   bottomActions: {
     flexDirection: "row",
     justifyContent: "space-between",

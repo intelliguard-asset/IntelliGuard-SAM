@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import { STATUS_OPTIONS } from "@/constants/AssetConstants";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button, Menu, TextInput } from "react-native-paper";
 
@@ -9,6 +10,8 @@ interface AssetSearchBarProps {
   setFilter: (filter: string) => void;
   onScanPress: () => void;
 }
+
+const FILTER_OPTIONS = ["All", ...(STATUS_OPTIONS || ["Active", "Stolen"])];
 
 export default function AssetSearchBar({
   searchQuery,
@@ -27,7 +30,18 @@ export default function AssetSearchBar({
           placeholder="Search assets..."
           value={searchQuery}
           onChangeText={setSearchQuery}
+          dense
+          autoCapitalize="none"
+          autoCorrect={false}
           left={<TextInput.Icon icon="magnify" />}
+          right={
+            searchQuery ? (
+              <TextInput.Icon
+                icon="close-circle"
+                onPress={() => setSearchQuery("")}
+              />
+            ) : undefined
+          }
           style={styles.searchInput}
         />
 
@@ -40,12 +54,13 @@ export default function AssetSearchBar({
               onPress={() => setVisible(true)}
               style={styles.filterButton}
               icon="filter-variant"
+              compact
             >
               {filter}
             </Button>
           }
         >
-          {["All", "Active", "Stolen"].map((option) => (
+          {FILTER_OPTIONS.map((option) => (
             <Menu.Item
               key={option}
               onPress={() => {
@@ -82,11 +97,10 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    height: 45,
   },
   filterButton: {
-    height: 45,
     justifyContent: "center",
+    borderRadius: 8,
   },
   qrButton: {
     borderRadius: 8,

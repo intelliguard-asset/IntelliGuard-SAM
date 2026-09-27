@@ -1,6 +1,6 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { Card, IconButton, Surface, Text, useTheme } from "react-native-paper";
+import { Card, IconButton, Text, useTheme } from "react-native-paper";
 
 interface DetailCardsProps {
   asset: {
@@ -33,7 +33,7 @@ const InfoRow = ({
         style={styles.rowIcon}
         iconColor={theme.colors.primary}
       />
-      <View style={{ flex: 1 }}>
+      <View style={styles.infoTextContainer}>
         <Text
           variant="labelSmall"
           style={{ color: theme.colors.onSurfaceVariant }}
@@ -44,7 +44,7 @@ const InfoRow = ({
           variant="bodyLarge"
           style={{ fontWeight: "600", color: theme.colors.onSurface }}
         >
-          {value}
+          {value || "N/A"}
         </Text>
       </View>
     </View>
@@ -55,18 +55,24 @@ export const DetailCards = ({ asset }: DetailCardsProps) => {
   const theme = useTheme();
 
   const getWarrantyInfo = (expiryDate?: string) => {
-    if (!expiryDate) return { label: "No Data", color: "#666" };
-    const isExpired = new Date(expiryDate) < new Date();
+    if (!expiryDate) return { label: "No Data", color: "#6b7280" };
+
+    const parsedDate = new Date(expiryDate);
+    if (isNaN(parsedDate.getTime())) {
+      return { label: "Invalid Date", color: "#6b7280" };
+    }
+
+    const isExpired = parsedDate < new Date();
     return {
       label: isExpired ? "Expired" : "Active",
-      color: isExpired ? "#d32f2f" : "#2e7d32",
+      color: isExpired ? "#dc2626" : "#16a34a",
     };
   };
 
   const warrantyStatus = getWarrantyInfo(asset.warrantyDate);
 
   return (
-    <View>
+    <View style={styles.container}>
       <Card style={styles.infoCard} elevation={1}>
         <Card.Content>
           <Text
@@ -129,15 +135,14 @@ export const DetailCards = ({ asset }: DetailCardsProps) => {
                 {asset.warrantyDate || "No Expiry"}
               </Text>
             </View>
-            <Surface
+            <View
               style={[
                 styles.activeBadge,
                 { backgroundColor: warrantyStatus.color },
               ]}
-              elevation={0}
             >
               <Text style={styles.badgeText}>{warrantyStatus.label}</Text>
-            </Surface>
+            </View>
           </View>
         </Card.Content>
       </Card>
@@ -146,9 +151,11 @@ export const DetailCards = ({ asset }: DetailCardsProps) => {
 };
 
 const styles = StyleSheet.create({
+  container: { width: "100%" },
   infoCard: { marginBottom: 15, borderRadius: 12 },
   cardTitle: { fontWeight: "bold" },
   infoRow: { flexDirection: "row", alignItems: "center", marginBottom: 12 },
+  infoTextContainer: { flex: 1 },
   rowIcon: { margin: 0, marginRight: 10 },
   warrantyHeader: {
     flexDirection: "row",
@@ -156,5 +163,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   activeBadge: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 6 },
-  badgeText: { color: "#fff", fontSize: 12, fontWeight: "bold" },
+  badgeText: { color: "#ffffff", fontSize: 12, fontWeight: "bold" },
 });

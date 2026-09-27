@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import {
   Button,
@@ -10,7 +10,17 @@ import {
   useTheme,
 } from "react-native-paper";
 
-export const InvoiceSection = ({ image, pickImage, removeImage }: any) => {
+interface InvoiceSectionProps {
+  image: string | null;
+  pickImage: (useCamera: boolean) => void;
+  removeImage: () => void;
+}
+
+export const InvoiceSection = ({
+  image,
+  pickImage,
+  removeImage,
+}: InvoiceSectionProps) => {
   const [menuVisible, setMenuVisible] = useState(false);
   const theme = useTheme();
 
@@ -18,7 +28,10 @@ export const InvoiceSection = ({ image, pickImage, removeImage }: any) => {
     <Card
       style={[
         styles.aiCard,
-        { backgroundColor: theme.colors.elevation.level2 },
+        {
+          backgroundColor: theme.colors.elevation.level2,
+          borderColor: theme.colors.outlineVariant,
+        },
       ]}
       elevation={2}
     >
@@ -28,12 +41,21 @@ export const InvoiceSection = ({ image, pickImage, removeImage }: any) => {
             icon="file-document-outline"
             size={30}
             iconColor={theme.colors.primary}
+            style={styles.icon}
           />
-          <View style={{ flex: 1 }}>
-            <Text variant="titleMedium" style={{ fontWeight: "bold" }}>
+          <View style={styles.textContainer}>
+            <Text
+              variant="titleMedium"
+              style={[styles.title, { color: theme.colors.onSurface }]}
+            >
               AI Invoice Upload
             </Text>
-            <Text variant="bodySmall">OCR parsing will auto-fill details.</Text>
+            <Text
+              variant="bodySmall"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
+              OCR parsing will auto-fill details.
+            </Text>
           </View>
           <Menu
             visible={menuVisible}
@@ -64,13 +86,20 @@ export const InvoiceSection = ({ image, pickImage, removeImage }: any) => {
         </View>
 
         {image && (
-          <View style={{ marginTop: 10, alignItems: "center" }}>
-            <Divider style={{ width: "100%", marginVertical: 12 }} />
-            <Image source={{ uri: image }} style={styles.previewImage} />
+          <View style={styles.previewContainer}>
+            <Divider style={styles.divider} />
+            <Image
+              source={{ uri: image }}
+              style={[
+                styles.previewImage,
+                { backgroundColor: theme.colors.surfaceVariant },
+              ]}
+            />
             <Button
               compact
               onPress={removeImage}
               textColor={theme.colors.error}
+              style={styles.removeButton}
             >
               Remove Image
             </Button>
@@ -87,18 +116,37 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderStyle: "dashed",
     borderWidth: 1,
-    borderColor: "#555",
   },
   aiContent: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
+  icon: {
+    margin: 0,
+    marginRight: 8,
+  },
+  textContainer: {
+    flex: 1,
+  },
+  title: {
+    fontWeight: "bold",
+  },
+  previewContainer: {
+    marginTop: 10,
+    alignItems: "center",
+  },
+  divider: {
+    width: "100%",
+    marginVertical: 12,
+  },
   previewImage: {
     width: "100%",
     height: 200,
     borderRadius: 8,
     resizeMode: "contain",
-    backgroundColor: "#000",
+  },
+  removeButton: {
+    marginTop: 6,
   },
 });

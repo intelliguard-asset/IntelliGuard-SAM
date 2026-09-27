@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -9,8 +9,6 @@ import {
   View,
 } from "react-native";
 import { Button, Surface, Text, TextInput, useTheme } from "react-native-paper";
-
-const LogoImage = require("@/assets/images/intelliGuardLogoWithText.png");
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
@@ -35,6 +33,7 @@ export default function LoginScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <Surface
           style={[
@@ -45,7 +44,7 @@ export default function LoginScreen() {
         >
           <View style={styles.logoContainer}>
             <Image
-              source={LogoImage}
+              source={require("@/assets/images/intelliGuardLogoWithText.png")}
               style={styles.logo}
               resizeMode="contain"
             />
@@ -78,6 +77,7 @@ export default function LoginScreen() {
             style={styles.input}
             keyboardType="email-address"
             autoCapitalize="none"
+            autoCorrect={false}
             left={<TextInput.Icon icon="email-outline" />}
           />
 
@@ -88,6 +88,8 @@ export default function LoginScreen() {
             secureTextEntry={!isPasswordVisible}
             onChangeText={setPassword}
             style={styles.input}
+            autoCapitalize="none"
+            autoCorrect={false}
             left={<TextInput.Icon icon="lock-outline" />}
             right={
               <TextInput.Icon
@@ -126,18 +128,14 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     paddingHorizontal: 24,
     paddingBottom: 28,
-    paddingTop: 0, 
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4.65,
+    paddingTop: 0,
   },
   logoContainer: {
     alignItems: "center",
     justifyContent: "center",
     width: "100%",
     height: 260,
-    marginTop: -10, 
+    marginTop: -10,
   },
   logo: {
     width: 300,
