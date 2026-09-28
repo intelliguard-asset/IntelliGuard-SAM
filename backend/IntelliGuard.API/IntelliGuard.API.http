@@ -17,6 +17,17 @@ Content-Type: application/json
 
 ###
 
+### Login with email
+POST {{IntelliGuard.API_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin@intelliguard.com",
+  "password": "Admin123!"
+}
+
+###
+
 ### Login (Staff)
 POST {{IntelliGuard.API_HostAddress}}/api/auth/login
 Content-Type: application/json
@@ -28,9 +39,21 @@ Content-Type: application/json
 
 ###
 
+### List users for assign picker
+GET {{IntelliGuard.API_HostAddress}}/api/users
+Authorization: Bearer <token>
+
+###
+
 ### Get All Assets
 GET {{IntelliGuard.API_HostAddress}}/api/assets
 Accept: application/json
+Authorization: Bearer <token>
+
+###
+
+### Get asset by serial
+GET {{IntelliGuard.API_HostAddress}}/api/assets/by-serial/SN-2024-001
 Authorization: Bearer <token>
 
 ###
@@ -49,8 +72,19 @@ Authorization: Bearer <token>
 
 {
   "serialNumber": "SN-2024-003",
-  "modelName": "HP EliteBook 850"
+  "modelName": "HP EliteBook 850",
+  "manufacturer": "HP",
+  "location": "Lab",
+  "assignedUserId": 2,
+  "purchaseDate": "2024-01-31",
+  "warrantyExpiry": "2027-01-31"
 }
+
+###
+
+### Delete asset (Administrator)
+DELETE {{IntelliGuard.API_HostAddress}}/api/assets/1001
+Authorization: Bearer <token>
 
 ###
 
