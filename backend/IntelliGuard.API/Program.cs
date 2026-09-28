@@ -107,6 +107,7 @@ app.MapGet("/api/health", async (ApplicationDbContext db) =>
 .WithName("HealthCheck");
 
 app.MapAuthEndpoints();
+app.MapUserEndpoints();
 app.MapAssetEndpoints();
 app.MapAgentEndpoints();
 app.MapInvoiceEndpoints();

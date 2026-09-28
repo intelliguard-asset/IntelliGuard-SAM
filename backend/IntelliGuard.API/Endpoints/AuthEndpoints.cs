@@ -13,13 +13,15 @@ public static class AuthEndpoints
     {
         var group = app.MapGroup("/api/auth").WithTags("Authentication");
 
-        group.MapPost("/login", async (LoginRequest request, ApplicationDbContext db, IConfiguration config) =>
+        group.MapPost("/login", async (LoginRequest request, ApplicationDbContext db, IConfiguration config, CancellationToken cancellationToken) =>
         {
             if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
                 return Results.BadRequest(new { message = "Username and password are required" });
 
-            var user = await db.Users
-                .FirstOrDefaultAsync(u => u.Username == request.Username);
+            var login = request.Username.Trim();
+            var user = await db.Users.FirstOrDefaultAsync(
+                u => u.Username == login || u.Email == login,
+                cancellationToken);
 
             if (user == null)
                 return Results.Unauthorized();

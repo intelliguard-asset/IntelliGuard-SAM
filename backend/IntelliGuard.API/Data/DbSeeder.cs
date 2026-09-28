@@ -8,7 +8,10 @@ public static class DbSeeder
     public static async Task SeedAsync(ApplicationDbContext context)
     {
         if (await context.Users.AnyAsync())
+        {
+            await SyncIdentitySequencesAsync(context);
             return;
+        }
 
         var users = new List<User>
         {
@@ -116,5 +119,34 @@ public static class DbSeeder
         };
         await context.Commands.AddAsync(command);
         await context.SaveChangesAsync();
+
+        await SyncIdentitySequencesAsync(context);
+    }
+
+    private static async Task SyncIdentitySequencesAsync(ApplicationDbContext context)
+    {
+        if (!context.Database.IsRelational()
+            || context.Database.ProviderName?.Contains("Npgsql", StringComparison.Ordinal) != true)
+            return;
+
+        foreach (var (table, column) in new (string Table, string Column)[]
+        {
+            ("Users", "UserId"),
+            ("Assets", "AssetId"),
+            ("AuditLogs", "LogId"),
+            ("WindowsAgents", "AgentId"),
+            ("Commands", "CommandId")
+        })
+        {
+            var sql = string.Format(
+                """
+                SELECT setval(pg_get_serial_sequence('"{0}"', '{1}'), s.mx)
+                FROM (SELECT MAX("{1}") AS mx FROM "{0}") s
+                WHERE s.mx IS NOT NULL
+                """,
+                table,
+                column);
+            await context.Database.ExecuteSqlRawAsync(sql);
+        }
     }
 }

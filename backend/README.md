@@ -67,7 +67,7 @@ Authorization: Bearer <token>
 | `staff_johnd` | `Staff123!` | Staff |
 | `staff_johns` | `Staff123!` | Staff |
 
-Administrator can mark assets stolen, verify invoices, and delete invoices. Staff can read/create/update assets, read invoices, and create invoices. Agent poll/heartbeat accepts any valid token.
+Login accepts a username or an email in the `username` field. Administrator can mark assets stolen, delete assets, verify invoices, and delete invoices. Staff can read/create/update assets, list users, read invoices, and create invoices. Agent poll/heartbeat accepts any valid token.
 
 ## API endpoints
 
@@ -82,7 +82,9 @@ Administrator can mark assets stolen, verify invoices, and delete invoices. Staf
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| `GET` | `/api/users` | List users (`userId`, `fullName`, `department`) |
 | `GET` | `/api/assets` | List assets |
+| `GET` | `/api/assets/by-serial/{serial}` | Get asset by serial number |
 | `GET` | `/api/assets/{id}` | Get asset (includes audit logs) |
 | `POST` | `/api/assets` | Create asset |
 | `PUT` | `/api/assets/{id}` | Update asset |
@@ -97,6 +99,7 @@ Administrator can mark assets stolen, verify invoices, and delete invoices. Staf
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| `DELETE` | `/api/assets/{id}` | Delete asset (cascades logs, agent, commands) |
 | `PUT` | `/api/assets/{id}/mark-stolen` | Mark stolen and queue Lock |
 | `PUT` | `/api/invoices/{id}/verify` | Mark invoice verified |
 | `DELETE` | `/api/invoices/{id}` | Delete invoice |
@@ -114,7 +117,12 @@ Content-Type: application/json
 
 {
   "serialNumber": "SN-2024-003",
-  "modelName": "HP EliteBook 850"
+  "modelName": "HP EliteBook 850",
+  "manufacturer": "HP",
+  "location": "Lab",
+  "assignedUserId": 2,
+  "purchaseDate": "2024-01-31",
+  "warrantyExpiry": "2027-01-31"
 }
 ```
 
