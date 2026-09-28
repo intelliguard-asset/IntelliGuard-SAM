@@ -1,73 +1,24 @@
-﻿using IntelliGuard.WindowsAgent.Services;
+﻿using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using IntelliGuard.WindowsAgent.Services;
 
-var baseUrl = "http://192.168.56.101:5236"; //server VM IP
-var agentId = 1;
-
-var apiClient = new ApiClient(baseUrl);
-
-Console.WriteLine("Windows Agent started...\n");
-
-while (true)
+namespace IntelliGuard.WindowsAgent
 {
-    try
+    public class Program
     {
-        Console.WriteLine("---- New Cycle ----");
-
-        var loggedIn = await apiClient.LoginAsync("admin_01", "Admin123!");
-        if (!loggedIn)
+        public static async Task Main(string[] args)
         {
-            Console.WriteLine("Login failed.");
-            await Task.Delay(5000);
-            continue;
+            await CreateHostBuilder(args).Build().RunAsync();
         }
 
-        Console.WriteLine("Login success.");
-
-        var heartbeatSent = await apiClient.SendHeartbeatAsync(agentId, "Online", 85);
-        Console.WriteLine(heartbeatSent ? "Heartbeat sent." : "Heartbeat failed.");
-
-        var commands = await apiClient.GetCommandsAsync(agentId);
-
-        if (commands.Count > 0)
-        {
-            var command = commands[0];
-
-            Console.WriteLine($"Command received: {command.CommandList}");
-
-            // Simulate command execution
-            if (command.CommandList.Equals("Lock", StringComparison.OrdinalIgnoreCase))
-            {
-                Console.WriteLine("Simulating system lock...");
-            }
-            else if (command.CommandList.Equals("Wipe", StringComparison.OrdinalIgnoreCase))
-            {
-                Console.WriteLine("Simulating system wipe...");
-            }
-            else
-            {
-                Console.WriteLine("Unknown command. Simulating generic execution...");
-            }
-
-            var completed = await apiClient.CompleteCommandAsync(
-                agentId,
-                command.CommandId,
-                "Command executed successfully"
-            );
-
-            Console.WriteLine(completed
-                ? "Command marked as completed."
-                : "Failed to complete command.");
-        }
-        else
-        {
-            Console.WriteLine("No commands.");
-        }
+        public static IHostBuilder CreateHostBuilder(string[] args) =>
+            Host.CreateDefaultBuilder(args)
+                .UseWindowsService()
+                .ConfigureServices((hostContext, services) =>
+                {
+                    services.AddSingleton(provider => new ApiClient("http://192.168.56.101:5236"));
+                    services.AddHostedService<WindowsAgentWorker>();
+                });
     }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"Error: {ex.Message}");
-    }
-
-    Console.WriteLine("Waiting 5 seconds...\n");
-    await Task.Delay(5000);
 }
