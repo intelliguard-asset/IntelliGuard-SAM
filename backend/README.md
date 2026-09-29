@@ -67,7 +67,7 @@ Authorization: Bearer <token>
 | `staff_johnd` | `Staff123!` | Staff |
 | `staff_johns` | `Staff123!` | Staff |
 
-Login accepts a username or an email in the `username` field. Administrator can mark assets stolen, delete assets, verify invoices, and delete invoices. Staff can read/create/update assets, list users, read invoices, and create invoices. Agent poll/heartbeat accepts any valid token.
+Login accepts a username or an email in the `username` field. A bad login returns `401` with `{ "message": "Invalid username or password" }`. Any signed-in user can mark an asset stolen. Administrator can delete assets, verify invoices, and delete invoices. Staff can read/create/update assets, list users, read invoices, and create invoices. Agent poll/heartbeat accepts any valid token.
 
 ## API endpoints
 
@@ -87,7 +87,8 @@ Login accepts a username or an email in the `username` field. Administrator can 
 | `GET` | `/api/assets/by-serial/{serial}` | Get asset by serial number |
 | `GET` | `/api/assets/{id}` | Get asset (includes audit logs) |
 | `POST` | `/api/assets` | Create asset |
-| `PUT` | `/api/assets/{id}` | Update asset |
+| `PUT` | `/api/assets/{id}` | Update asset. `assignedUserId: 0` clears assignment. Moving status off `Stolen` marks pending Lock commands executed |
+| `PUT` | `/api/assets/{id}/mark-stolen` | Mark stolen and queue Lock. A second call returns `200` and does not queue another Lock |
 | `GET` | `/api/invoices` | List invoices |
 | `GET` | `/api/invoices/{id}` | Get invoice |
 | `POST` | `/api/invoices` | Store OCR invoice payload |
@@ -100,11 +101,10 @@ Login accepts a username or an email in the `username` field. Administrator can 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `DELETE` | `/api/assets/{id}` | Delete asset (cascades logs, agent, commands) |
-| `PUT` | `/api/assets/{id}/mark-stolen` | Mark stolen and queue Lock |
 | `PUT` | `/api/invoices/{id}/verify` | Mark invoice verified |
 | `DELETE` | `/api/invoices/{id}` | Delete invoice |
 
-Asset `currentStatus` must be `Active`, `Stolen`, or `Maintenance`. Duplicate serial numbers return `409`.
+Asset `currentStatus` must be `Active`, `Stolen`, or `Maintenance`. Duplicate serial numbers return `409`. A blank `purchaseDate` or `warrantyExpiry`, including the placeholder `yyyy-mm-dd`, is stored as no date. On create, a missing purchase date defaults to the current UTC time.
 
 ## Sample requests
 
@@ -126,7 +126,7 @@ Content-Type: application/json
 }
 ```
 
-### Mark asset stolen (Administrator)
+### Mark asset stolen (any signed-in user)
 
 ```
 PUT http://localhost:5236/api/assets/1001/mark-stolen
@@ -179,7 +179,7 @@ On first run the database is seeded with:
 
 ### Mobile (Ricardo)
 
-Asset endpoints now require a JWT. Login first, then send `Authorization: Bearer <token>` on list/create/update.
+Asset endpoints now require a JWT. Login first, then send `Authorization: Bearer <token>` on list/create/update. `PUT /api/assets/{id}/mark-stolen` is open to Staff. Send `assignedUserId: 0` to unassign. Blank dates are accepted.
 
 ### Windows Agent (Haroleon)
 

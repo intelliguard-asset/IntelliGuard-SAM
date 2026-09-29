@@ -88,9 +88,20 @@ Authorization: Bearer <token>
 
 ###
 
-### Mark Asset Stolen (Administrator)
+### Mark Asset Stolen
 PUT {{IntelliGuard.API_HostAddress}}/api/assets/1001/mark-stolen
 Authorization: Bearer <token>
+
+###
+
+### Unassign asset (assignedUserId 0)
+PUT {{IntelliGuard.API_HostAddress}}/api/assets/1001
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "assignedUserId": 0
+}
 
 ###
 
