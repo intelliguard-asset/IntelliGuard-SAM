@@ -23,11 +23,10 @@ public static class AuthEndpoints
                 u => u.Username == login || u.Email == login,
                 cancellationToken);
 
-            if (user == null)
-                return Results.Unauthorized();
-
-            if (!BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
-                return Results.Unauthorized();
+            if (user == null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
+                return Results.Json(
+                    new { message = "Invalid username or password" },
+                    statusCode: StatusCodes.Status401Unauthorized);
 
             var token = GenerateToken(user, config);
 

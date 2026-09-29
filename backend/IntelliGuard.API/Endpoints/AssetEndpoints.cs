@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using IntelliGuard.API.Data;
 using IntelliGuard.API.Models;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +13,10 @@ public static class AssetEndpoints
             .WithTags("Assets")
             .RequireAuthorization();
 
-        group.MapGet("/", async (ApplicationDbContext db) =>
+        group.MapGet("/", async (ApplicationDbContext db, CancellationToken cancellationToken) =>
         {
             var assets = await db.Assets
-                .Include(a => a.AssignedUser)
+                .OrderBy(a => a.AssetId)
                 .Select(a => new
                 {
                     a.AssetId,
@@ -34,7 +35,7 @@ public static class AssetEndpoints
                         a.AssignedUser.Department
                     } : null
                 })
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
 
             return Results.Ok(assets);
         })
@@ -80,8 +81,9 @@ public static class AssetEndpoints
             if (string.Equals(status, AssetStatus.Stolen, StringComparison.OrdinalIgnoreCase))
                 return Results.BadRequest(new { message = "Mark an asset stolen with PUT /api/assets/{id}/mark-stolen" });
 
-            if (request.AssignedUserId is int assignedUserId
-                && !await db.Users.AnyAsync(u => u.UserId == assignedUserId, cancellationToken))
+            var assignedUserId = request.AssignedUserId == 0 ? null : request.AssignedUserId;
+            if (assignedUserId is int userId
+                && !await db.Users.AnyAsync(u => u.UserId == userId, cancellationToken))
                 return Results.BadRequest(new { message = "Assigned user does not exist" });
 
             var serialNumber = request.SerialNumber.Trim();
@@ -93,7 +95,7 @@ public static class AssetEndpoints
                 SerialNumber = serialNumber,
                 ModelName = request.ModelName.Trim(),
                 CurrentStatus = status,
-                AssignedUserId = request.AssignedUserId,
+                AssignedUserId = assignedUserId,
                 PurchaseDate = AsUtc(request.PurchaseDate ?? DateTime.UtcNow),
                 Manufacturer = BlankToNull(request.Manufacturer),
                 Location = BlankToNull(request.Location),
@@ -147,7 +149,7 @@ public static class AssetEndpoints
             if (string.Equals(request.CurrentStatus, AssetStatus.Stolen, StringComparison.OrdinalIgnoreCase))
                 return Results.BadRequest(new { message = "Mark an asset stolen with PUT /api/assets/{id}/mark-stolen" });
 
-            if (request.AssignedUserId is int assignedUserId
+            if (request.AssignedUserId is int assignedUserId and not 0
                 && !await db.Users.AnyAsync(u => u.UserId == assignedUserId, cancellationToken))
                 return Results.BadRequest(new { message = "Assigned user does not exist" });
 
@@ -161,11 +163,22 @@ public static class AssetEndpoints
 
             if (request.CurrentStatus != null && asset.CurrentStatus != request.CurrentStatus)
             {
+                if (string.Equals(asset.CurrentStatus, AssetStatus.Stolen, StringComparison.OrdinalIgnoreCase))
+                    await ClearPendingLocksAsync(db, asset.AssetId, changes, cancellationToken);
+
                 changes.Add($"Status: {asset.CurrentStatus} -> {request.CurrentStatus}");
                 asset.CurrentStatus = request.CurrentStatus;
             }
 
-            if (request.AssignedUserId.HasValue && asset.AssignedUserId != request.AssignedUserId)
+            if (request.AssignedUserId == 0)
+            {
+                if (asset.AssignedUserId != null)
+                {
+                    changes.Add($"AssignedUserId: {asset.AssignedUserId} -> none");
+                    asset.AssignedUserId = null;
+                }
+            }
+            else if (request.AssignedUserId.HasValue && asset.AssignedUserId != request.AssignedUserId)
             {
                 changes.Add($"AssignedUserId: {asset.AssignedUserId} -> {request.AssignedUserId}");
                 asset.AssignedUserId = request.AssignedUserId;
@@ -253,48 +266,57 @@ public static class AssetEndpoints
         .WithName("DeleteAsset")
         .RequireAuthorization("Admin");
 
-        group.MapPut("/{id}/mark-stolen", async (int id, ApplicationDbContext db) =>
+        group.MapPut("/{id}/mark-stolen", async (int id, ApplicationDbContext db, ClaimsPrincipal user, CancellationToken cancellationToken) =>
         {
             var asset = await db.Assets
                 .Include(a => a.WindowsAgent)
-                .FirstOrDefaultAsync(a => a.AssetId == id);
+                .FirstOrDefaultAsync(a => a.AssetId == id, cancellationToken);
 
             if (asset == null)
                 return Results.NotFound(new { message = "Asset not found" });
 
-            asset.CurrentStatus = AssetStatus.Stolen;
-
-            db.AuditLogs.Add(new AuditLog
+            var alreadyStolen = string.Equals(asset.CurrentStatus, AssetStatus.Stolen, StringComparison.OrdinalIgnoreCase);
+            if (!alreadyStolen)
             {
-                AssetId = asset.AssetId,
-                ActionType = "StatusChange",
-                Details = "Marked as Stolen by Admin",
-                Timestamp = DateTime.UtcNow
-            });
+                asset.CurrentStatus = AssetStatus.Stolen;
 
-            if (asset.WindowsAgent != null)
-            {
-                db.Commands.Add(new Command
+                var reporter = user.FindFirstValue("fullName");
+                if (string.IsNullOrWhiteSpace(reporter))
+                    reporter = "user";
+
+                db.AuditLogs.Add(new AuditLog
                 {
-                    AgentId = asset.WindowsAgent.AgentId,
-                    CommandList = "Lock",
-                    CreatedAt = DateTime.UtcNow,
-                    IsExecuted = false
+                    AssetId = asset.AssetId,
+                    ActionType = "StatusChange",
+                    Details = $"Marked as Stolen by {reporter}",
+                    Timestamp = DateTime.UtcNow
                 });
-            }
 
-            await db.SaveChangesAsync();
+                if (asset.WindowsAgent != null)
+                {
+                    db.Commands.Add(new Command
+                    {
+                        AgentId = asset.WindowsAgent.AgentId,
+                        CommandList = "Lock",
+                        CreatedAt = DateTime.UtcNow,
+                        IsExecuted = false
+                    });
+                }
+
+                await db.SaveChangesAsync(cancellationToken);
+            }
 
             return Results.Ok(new
             {
-                message = "Asset marked as stolen. Lock command queued.",
+                message = alreadyStolen
+                    ? "Asset is already marked as stolen."
+                    : "Asset marked as stolen. Lock command queued.",
                 asset.AssetId,
                 asset.CurrentStatus,
                 hasAgent = asset.WindowsAgent != null
             });
         })
-        .WithName("MarkAssetStolen")
-        .RequireAuthorization("Admin");
+        .WithName("MarkAssetStolen");
     }
 
     private static object ToAssetResponse(Asset asset) => new
@@ -328,6 +350,33 @@ public static class AssetEndpoints
             asset.WindowsAgent.Status
         } : null
     };
+
+    private static async Task ClearPendingLocksAsync(
+        ApplicationDbContext db,
+        int assetId,
+        List<string> changes,
+        CancellationToken cancellationToken)
+    {
+        var agentId = await db.WindowsAgents
+            .Where(a => a.AssetId == assetId)
+            .Select(a => (int?)a.AgentId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (agentId is null)
+            return;
+
+        var pending = await db.Commands
+            .Where(c => c.AgentId == agentId && c.CommandList == "Lock" && !c.IsExecuted)
+            .ToListAsync(cancellationToken);
+
+        if (pending.Count == 0)
+            return;
+
+        foreach (var command in pending)
+            command.IsExecuted = true;
+
+        changes.Add("Cleared pending Lock commands");
+    }
 
     private static DateTime AsUtc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
 
