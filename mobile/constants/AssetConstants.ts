@@ -1,11 +1,11 @@
 export const STATUS_OPTIONS = ["Active", "Stolen"];
 
 export const DEFAULT_ASSET_STATE = {
-  sn: "",
-  model: "",
+  serialNumber: "",
+  modelName: "",
   manufacturer: "",
-  status: "Active",
-  assignedTo: "",
+  currentStatus: "Active",
+  assignedUserId: "",
   department: "",
   location: "",
   purchaseDate: "",

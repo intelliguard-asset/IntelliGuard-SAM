@@ -46,8 +46,13 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
       elevation={1}
     >
       <View style={styles.tableInner}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-          <View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={true}
+          contentContainerStyle={styles.scrollContent}
+        >
+          <View style={styles.contentWrapper}>
+            {/* Table Header */}
             <View
               style={[
                 styles.tableRow,
@@ -64,7 +69,8 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
                 style={[
                   styles.cell,
                   styles.headerCell,
-                  { width: 140, color: theme.colors.onSurfaceVariant },
+                  styles.colSerial,
+                  { color: theme.colors.onSurfaceVariant },
                 ]}
               >
                 Serial Number
@@ -73,7 +79,8 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
                 style={[
                   styles.cell,
                   styles.headerCell,
-                  { width: 180, color: theme.colors.onSurfaceVariant },
+                  styles.colModel,
+                  { color: theme.colors.onSurfaceVariant },
                 ]}
               >
                 Model
@@ -82,7 +89,8 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
                 style={[
                   styles.cell,
                   styles.headerCell,
-                  { width: 140, color: theme.colors.onSurfaceVariant },
+                  styles.colAssigned,
+                  { color: theme.colors.onSurfaceVariant },
                 ]}
               >
                 Assigned To
@@ -91,7 +99,8 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
                 style={[
                   styles.cell,
                   styles.headerCell,
-                  { width: 130, color: theme.colors.onSurfaceVariant },
+                  styles.colDept,
+                  { color: theme.colors.onSurfaceVariant },
                 ]}
               >
                 Department
@@ -100,7 +109,8 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
                 style={[
                   styles.cell,
                   styles.headerCell,
-                  { width: 160, color: theme.colors.onSurfaceVariant },
+                  styles.colLocation,
+                  { color: theme.colors.onSurfaceVariant },
                 ]}
               >
                 Location
@@ -109,13 +119,15 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
                 style={[
                   styles.cell,
                   styles.headerCell,
-                  { width: 110, color: theme.colors.onSurfaceVariant },
+                  styles.colStatus,
+                  { color: theme.colors.onSurfaceVariant },
                 ]}
               >
                 Status
               </Text>
             </View>
 
+            {/* Table Content */}
             {assets.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <Text
@@ -144,7 +156,8 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
                       style={[
                         styles.cell,
                         styles.serialText,
-                        { width: 140, color: theme.colors.onSurface },
+                        styles.colSerial,
+                        { color: theme.colors.onSurface },
                       ]}
                     >
                       {item.serialNumber}
@@ -153,7 +166,8 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
                       numberOfLines={1}
                       style={[
                         styles.cell,
-                        { width: 180, color: theme.colors.onSurface },
+                        styles.colModel,
+                        { color: theme.colors.onSurface },
                       ]}
                     >
                       {item.model}
@@ -162,7 +176,8 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
                       numberOfLines={1}
                       style={[
                         styles.cell,
-                        { width: 140, color: theme.colors.onSurface },
+                        styles.colAssigned,
+                        { color: theme.colors.onSurface },
                       ]}
                     >
                       {item.assignedTo}
@@ -171,7 +186,8 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
                       numberOfLines={1}
                       style={[
                         styles.cell,
-                        { width: 130, color: theme.colors.onSurface },
+                        styles.colDept,
+                        { color: theme.colors.onSurface },
                       ]}
                     >
                       {item.department}
@@ -180,12 +196,13 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
                       numberOfLines={1}
                       style={[
                         styles.cell,
-                        { width: 160, color: theme.colors.onSurface },
+                        styles.colLocation,
+                        { color: theme.colors.onSurface },
                       ]}
                     >
                       {item.location}
                     </Text>
-                    <View style={[styles.statusBadge, { width: 110 }]}>
+                    <View style={[styles.statusBadge, styles.colStatus]}>
                       <View
                         style={[
                           styles.badge,
@@ -216,16 +233,26 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
 const styles = StyleSheet.create({
   tableContainer: {
     borderRadius: 12,
+    width: "100%",
   },
   tableInner: {
     borderRadius: 12,
     overflow: "hidden",
+    width: "100%",
+  },
+  scrollContent: {
+    minWidth: "100%",
+  },
+  contentWrapper: {
+    minWidth: "100%",
+    width: "100%",
   },
   tableRow: {
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
+    width: "100%",
   },
   tableHeader: {
     paddingVertical: 12,
@@ -243,12 +270,37 @@ const styles = StyleSheet.create({
   serialText: {
     fontWeight: "600",
   },
+  colSerial: {
+    flex: 1.4,
+    minWidth: 140,
+  },
+  colModel: {
+    flex: 2,
+    minWidth: 180,
+  },
+  colAssigned: {
+    flex: 1.4,
+    minWidth: 140,
+  },
+  colDept: {
+    flex: 1.2,
+    minWidth: 130,
+  },
+  colLocation: {
+    flex: 1.2,
+    minWidth: 130,
+  },
+  colStatus: {
+    flex: 1,
+    minWidth: 110,
+    alignItems: "flex-start",
+  },
   statusBadge: {
     paddingHorizontal: 12,
   },
   badge: {
     paddingVertical: 4,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     borderRadius: 6,
     alignItems: "center",
     justifyContent: "center",
@@ -261,5 +313,6 @@ const styles = StyleSheet.create({
     padding: 32,
     alignItems: "center",
     justifyContent: "center",
+    width: "100%",
   },
 });

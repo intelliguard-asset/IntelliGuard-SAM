@@ -21,7 +21,6 @@ export default function ScannerModal({
   const [permission, requestPermission] = useCameraPermissions();
   const [isScanned, setIsScanned] = useState(false);
 
-  // Reset scan state whenever the modal opens
   useEffect(() => {
     if (visible) {
       setIsScanned(false);

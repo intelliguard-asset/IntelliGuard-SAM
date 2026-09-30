@@ -1,6 +1,8 @@
+import { login } from "@/constants/api";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
+  Alert,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -8,18 +10,53 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { Button, Surface, Text, TextInput, useTheme } from "react-native-paper";
+import {
+  Button,
+  Chip,
+  HelperText,
+  Surface,
+  Text,
+  TextInput,
+  useTheme,
+} from "react-native-paper";
 
 export default function LoginScreen() {
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const theme = useTheme();
   const router = useRouter();
 
-  const handleLogin = () => {
-    router.replace("/(tabs)");
+  const handleLogin = async () => {
+    if (!identifier.trim() || !password.trim()) {
+      setErrorMessage("Please enter both username/email and password.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setErrorMessage(null);
+
+      await login(identifier.trim(), password);
+
+      router.replace("/(tabs)");
+    } catch (err: any) {
+      console.error("Login failed:", err);
+      setErrorMessage(
+        err.message || "Invalid credentials or unable to connect to the server."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fillTestCredentials = (user: string, pass: string) => {
+    setIdentifier(user);
+    setPassword(pass);
+    setErrorMessage(null);
   };
 
   return (
@@ -69,16 +106,26 @@ export default function LoginScreen() {
             </Text>
           </View>
 
+          {errorMessage && (
+            <HelperText type="error" visible={!!errorMessage} style={styles.helperText}>
+              {errorMessage}
+            </HelperText>
+          )}
+
           <TextInput
-            label="Email"
-            value={email}
+            label="Username or Email"
+            value={identifier}
             mode="outlined"
-            onChangeText={setEmail}
+            onChangeText={(text) => {
+              setIdentifier(text);
+              if (errorMessage) setErrorMessage(null);
+            }}
             style={styles.input}
-            keyboardType="email-address"
+            keyboardType="default"
             autoCapitalize="none"
             autoCorrect={false}
-            left={<TextInput.Icon icon="email-outline" />}
+            disabled={loading}
+            left={<TextInput.Icon icon="account-outline" />}
           />
 
           <TextInput
@@ -86,10 +133,14 @@ export default function LoginScreen() {
             value={password}
             mode="outlined"
             secureTextEntry={!isPasswordVisible}
-            onChangeText={setPassword}
+            onChangeText={(text) => {
+              setPassword(text);
+              if (errorMessage) setErrorMessage(null);
+            }}
             style={styles.input}
             autoCapitalize="none"
             autoCorrect={false}
+            disabled={loading}
             left={<TextInput.Icon icon="lock-outline" />}
             right={
               <TextInput.Icon
@@ -103,12 +154,35 @@ export default function LoginScreen() {
           <Button
             mode="contained"
             onPress={handleLogin}
+            loading={loading}
+            disabled={loading}
             style={styles.button}
             contentStyle={styles.buttonContent}
             labelStyle={styles.buttonLabel}
           >
-            Sign In
+            {loading ? "Signing In..." : "Sign In"}
           </Button>
+
+          {/* Quick-fill helper chips for local development */}
+          <View style={styles.quickFillContainer}>
+            <Text variant="labelSmall" style={{ color: theme.colors.outline, marginBottom: 6 }}>
+              Quick Fill Test Accounts:
+            </Text>
+            <View style={styles.chipRow}>
+              <Chip
+                compact
+                onPress={() => fillTestCredentials("admin_01", "Admin123!")}
+              >
+                admin_01
+              </Chip>
+              <Chip
+                compact
+                onPress={() => fillTestCredentials("staff_johnd", "Staff123!")}
+              >
+                staff_johnd
+              </Chip>
+            </View>
+          </View>
         </Surface>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -143,7 +217,7 @@ const styles = StyleSheet.create({
   },
   textContainer: {
     marginTop: -30,
-    marginBottom: 20,
+    marginBottom: 16,
   },
   title: {
     textAlign: "center",
@@ -153,6 +227,10 @@ const styles = StyleSheet.create({
   subtitle: {
     textAlign: "center",
     opacity: 0.7,
+  },
+  helperText: {
+    textAlign: "center",
+    marginBottom: 8,
   },
   input: {
     marginBottom: 16,
@@ -167,5 +245,13 @@ const styles = StyleSheet.create({
   buttonLabel: {
     fontWeight: "bold",
     fontSize: 16,
+  },
+  quickFillContainer: {
+    marginTop: 20,
+    alignItems: "center",
+  },
+  chipRow: {
+    flexDirection: "row",
+    gap: 8,
   },
 });

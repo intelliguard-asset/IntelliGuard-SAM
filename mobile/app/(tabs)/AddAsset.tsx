@@ -2,10 +2,12 @@ import { AssignmentSection } from "@/components/asset-list/form-sections/Assignm
 import { BasicInfoSection } from "@/components/asset-list/form-sections/BasicInfoSection";
 import { InvoiceSection } from "@/components/asset-list/form-sections/InvoiceSection";
 import { WarrantySection } from "@/components/asset-list/form-sections/WarrantySection";
+import { createAsset } from "@/constants/api";
 import { useAssetForm } from "@/hooks/useAssetForm";
 import { useRouter } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -17,6 +19,7 @@ import { Button, IconButton, Text, useTheme } from "react-native-paper";
 export default function AddAssetScreen() {
   const theme = useTheme();
   const router = useRouter();
+  const [submitting, setSubmitting] = useState(false);
 
   const {
     form,
@@ -38,14 +41,47 @@ export default function AddAssetScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace("/AssetList" as any);
+      router.navigate("/(tabs)" as any);
     }
   };
 
-  const handleCreate = () => {
-    console.log("Submitting to Team Database:", form);
-    // Add your API call here to save the new asset
-    handleExit();
+  const handleCreate = async () => {
+    try {
+      setSubmitting(true);
+
+      const assignedUserId = Number((form as any).assignedUserId) || 0;
+
+      const cleanDate = (date?: string) => {
+        if (!date || date.trim() === "" || date === "yyyy-mm-dd") return "";
+        return date.trim();
+      };
+
+      await createAsset({
+        serialNumber: form.serialNumber.trim(),
+        modelName: form.model.trim(),
+        manufacturer: form.manufacturer?.trim() || "Unknown",
+        location: form.location?.trim() || "Lab",
+        assignedUserId: assignedUserId,
+        purchaseDate: cleanDate(form.purchaseDate),
+        warrantyExpiry: cleanDate(form.warrantyDate),
+        currentStatus: (form.status as any) || "Active",
+      });
+
+      resetForm();
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.navigate("/(tabs)" as any);
+      }
+    } catch (error: any) {
+      console.error("Create Asset Failed:", error);
+      Alert.alert(
+        "Creation Failed",
+        error.message || "Failed to create asset. Please try again."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -110,6 +146,7 @@ export default function AddAssetScreen() {
             <Button
               mode="outlined"
               onPress={handleExit}
+              disabled={submitting}
               style={styles.bottomButton}
             >
               Cancel
@@ -117,11 +154,12 @@ export default function AddAssetScreen() {
             <Button
               mode="contained"
               icon="plus-box"
-              disabled={!isFormValid}
+              disabled={!isFormValid || submitting}
+              loading={submitting}
               onPress={handleCreate}
               style={styles.bottomButton}
             >
-              Create Asset
+              {submitting ? "Creating..." : "Create Asset"}
             </Button>
           </View>
         </ScrollView>

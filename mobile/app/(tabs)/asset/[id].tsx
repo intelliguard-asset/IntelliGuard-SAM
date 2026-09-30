@@ -1,10 +1,9 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useMemo, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { Button, IconButton, Text, useTheme } from "react-native-paper";
 
-// Data Source
-import { MOCK_ASSETS } from "@/constants/MockData";
+import { fetchAssetBySerial } from "@/constants/api";
 
 import { AssetActionDialogs } from "@/components/asset-detail/AssetActionDialogs";
 import { DetailCards } from "@/components/asset-detail/DetailCards";
@@ -16,24 +15,101 @@ export default function AssetInfoScreen() {
   const theme = useTheme();
   const router = useRouter();
 
-  const assetId = useMemo(() => (Array.isArray(id) ? id[0] : id), [id]);
+  const assetSerial = useMemo(() => (Array.isArray(id) ? id[0] : id), [id]);
 
-  // Find asset data
-  const asset = useMemo(
-    () => MOCK_ASSETS.find((item) => item.serialNumber === assetId),
-    [assetId],
-  );
-
+  const [asset, setAsset] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [statusVisible, setStatusVisible] = useState(false);
+
+  const hasLoadedRef = useRef(false);
+
+  const loadAsset = useCallback(
+    async (showLoading = true) => {
+      if (!assetSerial) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        if (showLoading) setLoading(true);
+        const data = await fetchAssetBySerial(assetSerial);
+
+        setAsset((prev: any) => {
+          const resolvedUserId =
+            Number(data.assignedUserId) ||
+            Number(prev?.assignedUserId) ||
+            0;
+
+          const resolvedAssignedTo =
+            data.assignedUser?.fullName ||
+            (data.assignedUserId
+              ? `User #${data.assignedUserId}`
+              : prev?.assignedTo || "Unassigned");
+
+          const resolvedDepartment =
+            data.assignedUser?.department ||
+            data.department ||
+            prev?.department ||
+            "N/A";
+
+          return {
+            ...data,
+            id: data.id || (data as any).assetId || data.serialNumber,
+            serialNumber: data.serialNumber,
+            model: data.modelName || data.model || "Unknown Model",
+            manufacturer: data.manufacturer || "N/A",
+            status: data.currentStatus || data.status || "Active",
+            assignedUserId: resolvedUserId,
+            assignedTo: resolvedAssignedTo,
+            department: resolvedDepartment,
+            location: data.location || "N/A",
+            purchaseDate: data.purchaseDate
+              ? data.purchaseDate.split("T")[0]
+              : "",
+            warrantyDate: data.warrantyExpiry
+              ? data.warrantyExpiry.split("T")[0]
+              : "",
+          };
+        });
+      } catch (err) {
+        console.error("Failed to load asset details:", err);
+        setAsset(null);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [assetSerial]
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      const isInitial = !hasLoadedRef.current;
+      loadAsset(isInitial);
+      hasLoadedRef.current = true;
+    }, [loadAsset])
+  );
 
   const handleBack = () => {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace("/AssetList" as any);
+      router.replace("/(tabs)" as any);
     }
   };
+
+  if (loading && !asset) {
+    return (
+      <View
+        style={[
+          styles.errorContainer,
+          { backgroundColor: theme.colors.background },
+        ]}
+      >
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+      </View>
+    );
+  }
 
   if (!asset) {
     return (
@@ -121,6 +197,7 @@ export default function AssetInfoScreen() {
         setDeleteVisible={setDeleteVisible}
         statusVisible={statusVisible}
         setStatusVisible={setStatusVisible}
+        onRefresh={() => loadAsset(false)}
         asset={asset}
       />
     </View>

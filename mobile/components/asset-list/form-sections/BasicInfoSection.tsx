@@ -1,12 +1,11 @@
-import { STATUS_OPTIONS } from "@/constants/AssetConstants";
-import { useState } from "react";
-import { Keyboard, Pressable, StyleSheet, View } from "react-native";
-import { Card, Menu, Text, TextInput } from "react-native-paper";
+import { StyleSheet } from "react-native";
+import { Card, HelperText, Text, TextInput } from "react-native-paper";
 
 interface BasicInfoSectionProps {
   form: {
     serialNumber?: string;
     model?: string;
+    manufacturer?: string;
     status?: string;
     [key: string]: any;
   };
@@ -19,8 +18,6 @@ export const BasicInfoSection = ({
   updateField,
   isEdit = false,
 }: BasicInfoSectionProps) => {
-  const [statusVisible, setStatusVisible] = useState(false);
-
   return (
     <Card style={styles.card} elevation={1}>
       <Card.Content>
@@ -48,39 +45,25 @@ export const BasicInfoSection = ({
           style={styles.input}
         />
 
-        <Menu
-          visible={statusVisible}
-          onDismiss={() => setStatusVisible(false)}
-          anchor={
-            <Pressable
-              onPress={() => {
-                Keyboard.dismiss();
-                setStatusVisible(true);
-              }}
-            >
-              <View pointerEvents="none">
-                <TextInput
-                  label="Status"
-                  value={form.status || ""}
-                  mode="outlined"
-                  editable={false}
-                  right={<TextInput.Icon icon="chevron-down" />}
-                />
-              </View>
-            </Pressable>
-          }
-        >
-          {STATUS_OPTIONS.map((opt) => (
-            <Menu.Item
-              key={opt}
-              onPress={() => {
-                updateField("status", opt);
-                setStatusVisible(false);
-              }}
-              title={opt}
-            />
-          ))}
-        </Menu>
+        <TextInput
+          label="Manufacturer"
+          value={form.manufacturer || ""}
+          onChangeText={(text) => updateField("manufacturer", text)}
+          mode="outlined"
+          autoCapitalize="words"
+          style={styles.input}
+        />
+
+
+        <TextInput
+          label="Status"
+          value={form.status || "Active"}
+          mode="outlined"
+          editable={false}
+          disabled
+          right={<TextInput.Icon icon="lock-outline" />}
+          style={styles.statusInput}
+        />
       </Card.Content>
     </Card>
   );
@@ -97,5 +80,8 @@ const styles = StyleSheet.create({
   },
   input: {
     marginBottom: 12,
+  },
+  statusInput: {
+    marginBottom: 4,
   },
 });

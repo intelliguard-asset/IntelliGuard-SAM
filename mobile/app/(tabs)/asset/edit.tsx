@@ -1,6 +1,8 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -9,11 +11,9 @@ import {
 } from "react-native";
 import { Button, IconButton, Text, useTheme } from "react-native-paper";
 
-// Logic & Data
-import { MOCK_ASSETS } from "@/constants/MockData";
 import { useAssetForm } from "@/hooks/useAssetForm";
+import { fetchAssetBySerial, updateAsset } from "@/constants/api";
 
-// Component Sections
 import { AssignmentSection } from "@/components/asset-list/form-sections/AssignmentSection";
 import { BasicInfoSection } from "@/components/asset-list/form-sections/BasicInfoSection";
 import { WarrantySection } from "@/components/asset-list/form-sections/WarrantySection";
@@ -23,11 +23,12 @@ export default function EditAssetScreen() {
   const router = useRouter();
   const theme = useTheme();
 
-  const assetId = useMemo(() => (Array.isArray(id) ? id[0] : id), [id]);
-  const existingAsset = useMemo(
-    () => MOCK_ASSETS.find((a) => a.serialNumber === assetId),
-    [assetId],
-  );
+  const assetIdentifier = useMemo(() => (Array.isArray(id) ? id[0] : id), [id]);
+
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [backendAssetId, setBackendAssetId] = useState<number | string | null>(null);
+  const [originalStatus, setOriginalStatus] = useState<string>("Active");
 
   const {
     form,
@@ -38,44 +39,127 @@ export default function EditAssetScreen() {
     showWarrantyPicker,
     setShowWarrantyPicker,
     triggerPicker,
-  } = useAssetForm(existingAsset);
+  } = useAssetForm();
 
-  const handleExit = () => {
-    if (router.canGoBack()) {
+  const loadExistingAsset = useCallback(async () => {
+    if (!assetIdentifier) {
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const data = await fetchAssetBySerial(assetIdentifier);
+
+      const status = data.currentStatus || data.status || "Active";
+      setOriginalStatus(status);
+
+      const primaryId = (data as any).assetId ?? data.id ?? data.serialNumber;
+      setBackendAssetId(primaryId);
+
+      updateField("serialNumber", data.serialNumber || "");
+      updateField("model", data.modelName || data.model || "");
+      updateField("manufacturer", data.manufacturer || "");
+      updateField("status", status);
+      updateField("location", data.location || "");
+      updateField("assignedUserId", data.assignedUserId ?? 0);
+      updateField(
+        "assignedTo",
+        data.assignedUser?.fullName ||
+        (data.assignedUserId ? `User #${data.assignedUserId}` : "")
+      );
+      updateField("department", data.assignedUser?.department || data.department || "");
+      updateField("purchaseDate", data.purchaseDate ? data.purchaseDate.split("T")[0] : "");
+      updateField("warrantyDate", data.warrantyExpiry ? data.warrantyExpiry.split("T")[0] : "");
+    } catch (err: any) {
+      console.error("Failed to load asset for edit:", err);
+      Alert.alert("Error", "Could not load asset details.");
+    } finally {
+      setLoading(false);
+    }
+  }, [assetIdentifier, updateField]);
+
+  useEffect(() => {
+    loadExistingAsset();
+  }, [loadExistingAsset]);
+
+  const handleExit = (updatedSerial?: string) => {
+    const targetSerial = updatedSerial?.trim() || form.serialNumber?.trim() || assetIdentifier;
+
+    if (updatedSerial && updatedSerial !== assetIdentifier) {
+      router.replace({
+        pathname: "/asset/[id]" as any,
+        params: { id: targetSerial },
+      });
+    } else if (router.canGoBack()) {
       router.back();
     } else {
       router.replace({
         pathname: "/asset/[id]" as any,
-        params: { id: assetId ?? "" },
+        params: { id: targetSerial },
       });
     }
   };
 
-  const handleSave = () => {
-    console.log("Saving changes for Serial:", form.serialNumber);
-    // DATABASE TODO: update asset info via API call
-    handleExit();
+  const handleSave = async () => {
+    if (!backendAssetId) {
+      Alert.alert("Error", "Asset ID is missing.");
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+
+      const cleanDate = (date?: string) => {
+        if (!date || date.trim() === "" || date === "yyyy-mm-dd") return null;
+        return date.trim();
+      };
+
+      const finalSerial = form.serialNumber.trim();
+
+      const statusToSend =
+        originalStatus === "Stolen"
+          ? undefined
+          : ((form.status as any) || "Active");
+
+      await updateAsset(backendAssetId, {
+        serialNumber: finalSerial,
+        modelName: form.model.trim(),
+        manufacturer: form.manufacturer?.trim() || "Unknown",
+        location: form.location?.trim() || "",
+        assignedUserId: Number((form as any).assignedUserId) || 0,
+        purchaseDate: cleanDate(form.purchaseDate),
+        warrantyExpiry: cleanDate(form.warrantyDate),
+        currentStatus: statusToSend,
+      });
+
+      handleExit(finalSerial);
+    } catch (err: any) {
+      console.error("Failed to update asset:", err);
+      Alert.alert("Update Failed", err.message || "Failed to update asset.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  if (!existingAsset) {
+  if (loading) {
     return (
-      <View
-        style={[styles.center, { backgroundColor: theme.colors.background }]}
-      >
-        <IconButton
-          icon="alert-circle"
-          size={48}
-          iconColor={theme.colors.error}
-        />
-        <Text
-          variant="headlineSmall"
-          style={{ color: theme.colors.onBackground }}
-        >
+      <View style={[styles.center, { backgroundColor: theme.colors.background }]}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+      </View>
+    );
+  }
+
+  if (!backendAssetId) {
+    return (
+      <View style={[styles.center, { backgroundColor: theme.colors.background }]}>
+        <IconButton icon="alert-circle" size={48} iconColor={theme.colors.error} />
+        <Text variant="headlineSmall" style={{ color: theme.colors.onBackground }}>
           Asset Not Found
         </Text>
         <Button
           mode="contained"
-          onPress={() => router.replace("/AssetList" as any)}
+          onPress={() => router.navigate("/(tabs)" as any)}
           style={{ marginTop: 20 }}
         >
           Go Back to List
@@ -96,7 +180,7 @@ export default function EditAssetScreen() {
         ]}
       >
         <View style={styles.subHeader}>
-          <IconButton icon="arrow-left" size={24} onPress={handleExit} />
+          <IconButton icon="arrow-left" size={24} onPress={() => handleExit()} />
           <View>
             <Text variant="headlineSmall" style={styles.title}>
               Edit Asset
@@ -129,7 +213,8 @@ export default function EditAssetScreen() {
           <View style={styles.bottomActions}>
             <Button
               mode="outlined"
-              onPress={handleExit}
+              onPress={() => handleExit()}
+              disabled={submitting}
               style={styles.bottomButton}
             >
               Cancel
@@ -138,11 +223,12 @@ export default function EditAssetScreen() {
             <Button
               mode="contained"
               icon="content-save-outline"
-              disabled={!isFormValid}
+              disabled={!isFormValid || submitting}
+              loading={submitting}
               onPress={handleSave}
               style={styles.bottomButton}
             >
-              Save Changes
+              {submitting ? "Saving..." : "Save Changes"}
             </Button>
           </View>
         </ScrollView>
