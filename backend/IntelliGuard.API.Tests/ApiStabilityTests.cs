@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using IntelliGuard.API.Data;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,6 +36,15 @@ public class ApiStabilityTests : IClassFixture<ApiFactory>
     public async Task Login_WithValidAdmin_ReturnsToken()
     {
         var login = await LoginAsync("admin_01", "Admin123!");
+
+        Assert.False(string.IsNullOrWhiteSpace(login.Token));
+        Assert.Equal("Administrator", login.User?.Role);
+    }
+
+    [Fact]
+    public async Task Login_WithEmail_ReturnsToken()
+    {
+        var login = await LoginAsync("admin@intelliguard.com", "Admin123!");
 
         Assert.False(string.IsNullOrWhiteSpace(login.Token));
         Assert.Equal("Administrator", login.User?.Role);
@@ -89,6 +99,80 @@ public class ApiStabilityTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task CreateAsset_StolenStatus_ReturnsBadRequest()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var response = await SendJsonAsync(HttpMethod.Post, "/api/assets", token, new
+        {
+            serialNumber = "SN-STOLEN-CREATE",
+            modelName = "Test Laptop",
+            currentStatus = "Stolen"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateAsset_UnknownAssignedUser_ReturnsBadRequest()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var response = await SendJsonAsync(HttpMethod.Post, "/api/assets", token, new
+        {
+            serialNumber = "SN-BAD-USER",
+            modelName = "Test Laptop",
+            assignedUserId = 99999
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateAsset_DateOnlyPurchaseDate_ReturnsUtc()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var response = await SendJsonAsync(HttpMethod.Post, "/api/assets", token, new
+        {
+            serialNumber = "SN-DATE-UTC",
+            modelName = "Test Laptop",
+            purchaseDate = "2024-01-31"
+        });
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.EndsWith("Z", body.GetProperty("purchaseDate").GetString());
+        Assert.StartsWith("2024-01-31", body.GetProperty("purchaseDate").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateAsset_StolenStatus_ReturnsBadRequest()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var response = await SendJsonAsync(HttpMethod.Put, "/api/assets/1001", token, new
+        {
+            currentStatus = "Stolen"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateAsset_UnknownAssignedUser_ReturnsBadRequest()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var response = await SendJsonAsync(HttpMethod.Put, "/api/assets/1001", token, new
+        {
+            assignedUserId = 99999
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task CreateAsset_InvalidStatus_ReturnsBadRequest()
     {
         var token = await LoginTokenAsync("staff_johnd", "Staff123!");
@@ -104,19 +188,66 @@ public class ApiStabilityTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task MarkStolen_AsStaff_ReturnsForbidden()
+    public async Task CreateAsset_BlankDates_ReturnsCreated()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var response = await SendJsonAsync(HttpMethod.Post, "/api/assets", token, new
+        {
+            serialNumber = "SN-BLANK-DATES",
+            modelName = "Test Laptop",
+            purchaseDate = "",
+            warrantyExpiry = "yyyy-mm-dd"
+        });
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("warrantyExpiry").ValueKind);
+        Assert.False(string.IsNullOrWhiteSpace(body.GetProperty("purchaseDate").GetString()));
+    }
+
+    [Fact]
+    public async Task CreateAsset_MalformedJson_ReturnsBadRequest()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/assets");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Content = new StringContent("{", Encoding.UTF8, "application/json");
+
+        var response = await _client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("Invalid request body", body.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task MarkStolen_AsStaff_ReturnsOk()
     {
         var token = await LoginTokenAsync("staff_johnd", "Staff123!");
 
         var response = await SendAsync(HttpMethod.Put, "/api/assets/1001/mark-stolen", token);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Stolen", body.GetProperty("currentStatus").GetString());
+
+        var detail = await SendAsync(HttpMethod.Get, "/api/assets/1001", token);
+        var asset = await detail.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        Assert.Contains(asset.GetProperty("auditLogs").EnumerateArray(), log =>
+            log.GetProperty("details").GetString() == "Marked as Stolen by John Doe");
     }
 
     [Fact]
     public async Task MarkStolen_AsAdmin_QueuesLockCommand()
     {
         var token = await LoginTokenAsync("admin_01", "Admin123!");
+
+        var recover = await SendJsonAsync(HttpMethod.Put, "/api/assets/1002", token, new
+        {
+            currentStatus = "Active"
+        });
+        Assert.Equal(HttpStatusCode.OK, recover.StatusCode);
 
         var response = await SendAsync(HttpMethod.Put, "/api/assets/1002/mark-stolen", token);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
@@ -129,6 +260,67 @@ public class ApiStabilityTests : IClassFixture<ApiFactory>
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var lockQueued = db.Commands.Any(c => c.AgentId == 1 && c.CommandList == "Lock" && !c.IsExecuted);
         Assert.True(lockQueued);
+    }
+
+    [Fact]
+    public async Task GetUsers_ReturnsAssignPickerFields()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var response = await SendAsync(HttpMethod.Get, "/api/users", token);
+        var users = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains(users.EnumerateArray(), user =>
+            user.GetProperty("fullName").GetString() == "John Doe"
+            && user.GetProperty("department").GetString() == "Operations"
+            && user.GetProperty("userId").GetInt32() == 2);
+    }
+
+    [Fact]
+    public async Task GetAssetBySerial_ReturnsDepartment()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var response = await SendAsync(HttpMethod.Get, "/api/assets/by-serial/SN-2024-001", token);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1001, body.GetProperty("assetId").GetInt32());
+        Assert.Equal("Operations", body.GetProperty("assignedUser").GetProperty("department").GetString());
+    }
+
+    [Fact]
+    public async Task DeleteAsset_AsStaff_ReturnsForbidden()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var response = await SendAsync(HttpMethod.Delete, "/api/assets/1001", token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteAsset_AsAdmin_ReturnsNoContent()
+    {
+        var token = await LoginTokenAsync("admin_01", "Admin123!");
+        var create = await SendJsonAsync(HttpMethod.Post, "/api/assets", token, new
+        {
+            serialNumber = "SN-DELETE-ME",
+            modelName = "Temp Laptop",
+            manufacturer = "HP",
+            location = "Lab",
+            warrantyExpiry = "2027-01-31"
+        });
+        var created = await create.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        var id = created.GetProperty("assetId").GetInt32();
+
+        var response = await SendAsync(HttpMethod.Delete, $"/api/assets/{id}", token);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        var gone = await SendAsync(HttpMethod.Get, $"/api/assets/by-serial/SN-DELETE-ME", token);
+        Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
     }
 
     [Fact]
@@ -147,6 +339,64 @@ public class ApiStabilityTests : IClassFixture<ApiFactory>
 
         var created = await create.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
         Assert.Equal(1, created.GetProperty("userId").GetInt32());
+    }
+
+    [Fact]
+    public async Task UpdateAsset_StolenToActive_ClearsPendingLock()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var stolen = await SendAsync(HttpMethod.Put, "/api/assets/1002/mark-stolen", token);
+        Assert.Equal(HttpStatusCode.OK, stolen.StatusCode);
+
+        var response = await SendJsonAsync(HttpMethod.Put, "/api/assets/1002", token, new
+        {
+            currentStatus = "Active"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var pending = db.Commands.Any(c => c.AgentId == 1 && c.CommandList == "Lock" && !c.IsExecuted);
+        Assert.False(pending);
+    }
+
+    [Fact]
+    public async Task UpdateAsset_AssignedUserZero_Unassigns()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+        var create = await SendJsonAsync(HttpMethod.Post, "/api/assets", token, new
+        {
+            serialNumber = "SN-UNASSIGN",
+            modelName = "Test Laptop",
+            assignedUserId = 2
+        });
+        var created = await create.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        var id = created.GetProperty("assetId").GetInt32();
+
+        var response = await SendJsonAsync(HttpMethod.Put, $"/api/assets/{id}", token, new
+        {
+            assignedUserId = 0
+        });
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("assignedUserId").ValueKind);
+    }
+
+    [Fact]
+    public async Task Login_BadPassword_ReturnsMessage()
+    {
+        var response = await _client.PostAsJsonAsync("/api/auth/login", new
+        {
+            username = "admin_01",
+            password = "wrong"
+        });
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("Invalid username or password", body.GetProperty("message").GetString());
     }
 
     [Fact]

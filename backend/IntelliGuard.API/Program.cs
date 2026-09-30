@@ -1,7 +1,10 @@
 using System.Text;
+using System.Text.Json;
 using IntelliGuard.API.Data;
 using IntelliGuard.API.Endpoints;
+using IntelliGuard.API.Extensions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -46,6 +49,11 @@ builder.Services.AddCors(options =>
     });
 });
 
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new BlankNullableDateTimeConverter());
+});
+
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -54,10 +62,32 @@ app.UseExceptionHandler(errorApp =>
 {
     errorApp.Run(async context =>
     {
-        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        var error = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+        var statusCode = error is BadHttpRequestException badRequest
+            ? badRequest.StatusCode
+            : error is JsonException
+                ? StatusCodes.Status400BadRequest
+                : StatusCodes.Status500InternalServerError;
+
+        context.Response.StatusCode = statusCode;
         context.Response.ContentType = "application/json";
-        await context.Response.WriteAsJsonAsync(new { message = "An unexpected error occurred." });
+        await context.Response.WriteAsJsonAsync(new
+        {
+            message = error is BadHttpRequestException or JsonException
+                ? "Invalid request body"
+                : "An unexpected error occurred."
+        });
     });
+});
+
+app.UseStatusCodePages(async statusContext =>
+{
+    var response = statusContext.HttpContext.Response;
+    if (response.StatusCode != StatusCodes.Status400BadRequest)
+        return;
+
+    response.ContentType = "application/json";
+    await response.WriteAsJsonAsync(new { message = "Invalid request body" });
 });
 
 using (var scope = app.Services.CreateScope())
@@ -107,6 +137,7 @@ app.MapGet("/api/health", async (ApplicationDbContext db) =>
 .WithName("HealthCheck");
 
 app.MapAuthEndpoints();
+app.MapUserEndpoints();
 app.MapAssetEndpoints();
 app.MapAgentEndpoints();
 app.MapInvoiceEndpoints();
