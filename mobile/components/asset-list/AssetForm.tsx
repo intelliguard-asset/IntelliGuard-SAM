@@ -7,7 +7,6 @@ import {
   Image,
   Keyboard,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -16,6 +15,7 @@ import {
   Button,
   Card,
   Divider,
+  HelperText,
   IconButton,
   Menu,
   Text,
@@ -77,7 +77,6 @@ export default function AssetForm({
     image: initialData?.image || null,
   });
 
-  const [statusVisible, setStatusVisible] = useState(false);
   const [showPurchasePicker, setShowPurchasePicker] = useState(false);
   const [showWarrantyPicker, setShowWarrantyPicker] = useState(false);
   const [aiMenuVisible, setAiMenuVisible] = useState(false);
@@ -135,7 +134,6 @@ export default function AssetForm({
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
-      {/* Invoice Section */}
       <Card
         style={[
           styles.card,
@@ -215,7 +213,6 @@ export default function AssetForm({
         </Card.Content>
       </Card>
 
-      {/* Basic Information */}
       <Card style={styles.card} elevation={1}>
         <Card.Content>
           <Text variant="titleMedium" style={styles.sectionHeader}>
@@ -242,43 +239,21 @@ export default function AssetForm({
             style={styles.input}
           />
 
-          <Menu
-            visible={statusVisible}
-            onDismiss={() => setStatusVisible(false)}
-            anchor={
-              <Pressable
-                onPress={() => {
-                  Keyboard.dismiss();
-                  setStatusVisible(true);
-                }}
-              >
-                <View pointerEvents="none">
-                  <TextInput
-                    label="Status"
-                    value={form.status}
-                    mode="outlined"
-                    editable={false}
-                    right={<TextInput.Icon icon="chevron-down" />}
-                  />
-                </View>
-              </Pressable>
-            }
-          >
-            {["Active", "Stolen"].map((opt) => (
-              <Menu.Item
-                key={opt}
-                onPress={() => {
-                  setForm((prev) => ({ ...prev, status: opt }));
-                  setStatusVisible(false);
-                }}
-                title={opt}
-              />
-            ))}
-          </Menu>
+          <TextInput
+            label="Status"
+            value={form.status}
+            mode="outlined"
+            editable={false}
+            disabled
+            right={<TextInput.Icon icon="lock-outline" />}
+            style={styles.input}
+          />
+          <HelperText type="info" visible>
+            Status is managed via security actions on the asset details page.
+          </HelperText>
         </Card.Content>
       </Card>
 
-      {/* Assignment Details */}
       <Card style={styles.card} elevation={1}>
         <Card.Content>
           <Text variant="titleMedium" style={styles.sectionHeader}>
@@ -315,7 +290,6 @@ export default function AssetForm({
         </Card.Content>
       </Card>
 
-      {/* Purchase & Warranty */}
       <Card style={styles.card} elevation={1}>
         <Card.Content>
           <Text variant="titleMedium" style={styles.sectionHeader}>

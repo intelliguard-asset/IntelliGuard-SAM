@@ -17,7 +17,7 @@ const StatCard = ({
   iconColor,
   bgColor,
 }: StatCardProps) => {
-  const theme = useTheme(); // Pull the theme into the component
+  const theme = useTheme();
 
   return (
     <Card style={[styles.card, { backgroundColor: theme.colors.elevation.level1 }]}>
@@ -40,7 +40,6 @@ const StatCard = ({
           size={48}
           icon={icon}
           color={iconColor}
-          /* We keep the bgColor passed from props, but you can also use theme colors here */
           style={[styles.iconContainer, { backgroundColor: bgColor }]}
         />
       </Card.Content>

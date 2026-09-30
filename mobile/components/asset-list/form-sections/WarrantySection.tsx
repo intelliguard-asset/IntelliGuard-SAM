@@ -18,7 +18,6 @@ interface WarrantySectionProps {
   triggerPicker: (type: "purchase" | "warranty") => void;
 }
 
-// Safely format local date to YYYY-MM-DD without UTC day-shift
 const formatLocalDate = (date: Date): string => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -26,7 +25,6 @@ const formatLocalDate = (date: Date): string => {
   return `${year}-${month}-${day}`;
 };
 
-// Safe date parser fallback
 const parseDateSafely = (dateStr?: string): Date => {
   if (!dateStr) return new Date();
   const parsed = new Date(dateStr);
@@ -140,7 +138,6 @@ export const WarrantySection = ({
           </>
         )}
 
-        {/* --- WARRANTY EXPIRY DATE --- */}
         {isWeb ? (
           <View style={styles.webContainer}>
             <Text
