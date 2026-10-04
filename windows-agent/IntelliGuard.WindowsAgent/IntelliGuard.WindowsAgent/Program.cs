@@ -2,6 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using IntelliGuard.WindowsAgent.Services;
+using IntelliGuard.WindowsAgent.Services.Commands;
 
 namespace IntelliGuard.WindowsAgent
 {
@@ -9,7 +10,9 @@ namespace IntelliGuard.WindowsAgent
     {
         public static async Task Main(string[] args)
         {
-            await CreateHostBuilder(args).Build().RunAsync();
+            await CreateHostBuilder(args)
+                .Build()
+                .RunAsync();
         }
 
         public static IHostBuilder CreateHostBuilder(string[] args) =>
@@ -17,7 +20,19 @@ namespace IntelliGuard.WindowsAgent
                 .UseWindowsService()
                 .ConfigureServices((hostContext, services) =>
                 {
-                    services.AddSingleton(provider => new ApiClient("http://192.168.56.101:5236"));
+                    // Backend API communication
+                    services.AddSingleton(provider =>
+                        new ApiClient(
+                            "http://192.168.0.10:5236"
+                        )
+                    );
+
+                    // Agent commands
+                    services.AddSingleton<LockCommand>();
+                    services.AddSingleton<WipeCommand>();
+                    services.AddSingleton<CommandHandler>();
+
+                    // Background Windows Agent
                     services.AddHostedService<WindowsAgentWorker>();
                 });
     }
