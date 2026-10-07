@@ -29,6 +29,8 @@ Thumbs.db
 .idea/
 
 # Build results
+# Folder name is a literal backslash (Windows OutputPath leaked on macOS)
+bin\\Debug/
 [Dd]ebug/
 [Rr]elease/
 x64/
