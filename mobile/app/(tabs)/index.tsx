@@ -1,5 +1,6 @@
 import StatCard from "@/components/StatCard";
-import { fetchAssets } from "@/constants/api";
+import { fetchAssets } from "@/services/asset.service";
+import { BackendAsset } from "@/types/api";
 import { useFocusEffect } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import {
@@ -10,124 +11,209 @@ import {
   View,
 } from "react-native";
 import { Button, Text, useTheme } from "react-native-paper";
+import { SafeAreaView } from "react-native-safe-area-context";
 
+/**
+ * Metric summary configuration for dashboard cards.
+ */
+interface MetricCounts {
+  total: number;
+  active: number;
+  stolen: number;
+}
+
+/**
+ * Aggregates asset counts in a single pass to avoid multiple array filter iterations.
+ */
+function calculateDashboardMetrics(assets: BackendAsset[]): MetricCounts {
+  return assets.reduce<MetricCounts>(
+    (acc, asset) => {
+      acc.total += 1;
+      const status = (asset.currentStatus || asset.status || "").toLowerCase();
+
+      if (status === "active") {
+        acc.active += 1;
+      } else if (status === "stolen") {
+        acc.stolen += 1;
+      }
+
+      return acc;
+    },
+    { total: 0, active: 0, stolen: 0 }
+  );
+}
+
+/**
+ * Visual styling rules for dashboard statistics cards.
+ */
+const CARD_CONFIGS = [
+  {
+    key: "total",
+    label: "Total Assets",
+    icon: "laptop",
+    iconColor: "#2563eb",
+    bgLight: "#eff6ff",
+    bgDark: "rgba(37, 99, 235, 0.18)",
+    getValue: (counts: MetricCounts) => counts.total,
+  },
+  {
+    key: "active",
+    label: "Active Devices",
+    icon: "trending-up",
+    iconColor: "#16a34a",
+    bgLight: "#f0fdf4",
+    bgDark: "rgba(22, 163, 74, 0.18)",
+    getValue: (counts: MetricCounts) => counts.active,
+  },
+  {
+    key: "stolen",
+    label: "Stolen",
+    icon: "alert-outline",
+    iconColor: "#dc2626",
+    bgLight: "#fef2f2",
+    bgDark: "rgba(220, 38, 38, 0.18)",
+    getValue: (counts: MetricCounts) => counts.stolen,
+  },
+] as const;
+
+/**
+ * Dashboard screen presenting real-time system metrics,
+ * device operational states, and asset status summaries.
+ */
 export default function DashboardScreen() {
   const theme = useTheme();
 
-  const [assets, setAssets] = useState<any[]>([]);
+  const [assets, setAssets] = useState<BackendAsset[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
+  /**
+   * Loads raw asset lists from the backend service to calculate metrics.
+   */
+  const loadDashboardData = useCallback(async () => {
     try {
       setErrorMessage(null);
       const data = await fetchAssets();
       setAssets(data);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Dashboard failed to fetch stats:", err);
-      setErrorMessage(err.message || "Failed to load dashboard metrics");
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Failed to load dashboard metrics";
+      setErrorMessage(message);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
+  // Fetch or refresh metrics whenever the dashboard tab comes into focus
   useFocusEffect(
     useCallback(() => {
-      loadData();
-    }, [loadData])
+      loadDashboardData();
+    }, [loadDashboardData])
   );
 
+  /**
+   * Pull-to-refresh handler.
+   */
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    loadData();
-  }, [loadData]);
+    loadDashboardData();
+  }, [loadDashboardData]);
 
-  const { totalCount, activeCount, stolenCount } = useMemo(() => {
-    return {
-      totalCount: assets.length,
-      activeCount: assets.filter(
-        (a) => (a.currentStatus || a.status || "").toLowerCase() === "active"
-      ).length,
-      stolenCount: assets.filter(
-        (a) => (a.currentStatus || a.status || "").toLowerCase() === "stolen"
-      ).length,
-    };
-  }, [assets]);
-
-  const isDark = theme.dark;
+  // Compute breakdown counts whenever asset list updates
+  const metrics = useMemo(() => calculateDashboardMetrics(assets), [assets]);
 
   return (
-    <ScrollView
+    <SafeAreaView
+      edges={["top"]}
       style={[styles.container, { backgroundColor: theme.colors.background }]}
-      contentContainerStyle={styles.scrollContent}
-      showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-      }
     >
-      <Text
-        variant="headlineMedium"
-        style={[styles.title, { color: theme.colors.onBackground }]}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.colors.primary}
+          />
+        }
       >
-        Dashboard Overview
-      </Text>
-      <Text
-        variant="bodyMedium"
-        style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}
-      >
-        Monitor your asset inventory and security status
-      </Text>
+        {/* Header Title & Subtitle */}
+        <Text
+          variant="headlineMedium"
+          style={[styles.title, { color: theme.colors.onBackground }]}
+        >
+          Dashboard Overview
+        </Text>
+        <Text
+          variant="bodyMedium"
+          style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}
+        >
+          Monitor your asset inventory and security status
+        </Text>
 
-      {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-        </View>
-      ) : errorMessage ? (
-        <View style={styles.center}>
-          <Text style={{ color: theme.colors.error, marginBottom: 8 }}>
-            {errorMessage}
-          </Text>
-          <Button mode="outlined" onPress={loadData}>
-            Retry
-          </Button>
-        </View>
-      ) : (
-        <>
-          <StatCard
-            label="Total Assets"
-            value={totalCount}
-            icon="laptop"
-            iconColor="#2563eb"
-            bgColor={isDark ? "rgba(37, 99, 235, 0.18)" : "#eff6ff"}
-          />
-
-          <StatCard
-            label="Active Devices"
-            value={activeCount}
-            icon="trending-up"
-            iconColor="#16a34a"
-            bgColor={isDark ? "rgba(22, 163, 74, 0.18)" : "#f0fdf4"}
-          />
-
-          <StatCard
-            label="Stolen"
-            value={stolenCount}
-            icon="alert-outline"
-            iconColor="#dc2626"
-            bgColor={isDark ? "rgba(220, 38, 38, 0.18)" : "#fef2f2"}
-          />
-        </>
-      )}
-    </ScrollView>
+        {/* Loading Spinner, Error Retry, or Stat Cards */}
+        {loading && !refreshing ? (
+          <View style={styles.center}>
+            <ActivityIndicator size="large" color={theme.colors.primary} />
+          </View>
+        ) : errorMessage ? (
+          <View style={styles.center}>
+            <Text style={[styles.errorText, { color: theme.colors.error }]}>
+              {errorMessage}
+            </Text>
+            <Button mode="outlined" onPress={loadDashboardData}>
+              Retry
+            </Button>
+          </View>
+        ) : (
+          <View style={styles.cardsContainer}>
+            {CARD_CONFIGS.map((card) => (
+              <StatCard
+                key={card.key}
+                label={card.label}
+                value={card.getValue(metrics)}
+                icon={card.icon}
+                iconColor={card.iconColor}
+                bgColor={theme.dark ? card.bgDark : card.bgLight}
+              />
+            ))}
+          </View>
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scrollContent: { padding: 20, paddingBottom: 40 },
-  title: { fontWeight: "bold", marginTop: 10 },
-  subtitle: { marginBottom: 24 },
-  center: { marginTop: 40, alignItems: "center" },
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: 20,
+    paddingBottom: 40,
+  },
+  title: {
+    fontWeight: "bold",
+    marginTop: 10,
+  },
+  subtitle: {
+    marginBottom: 24,
+  },
+  cardsContainer: {
+    gap: 16,
+  },
+  center: {
+    marginTop: 60,
+    alignItems: "center",
+  },
+  errorText: {
+    marginBottom: 12,
+    textAlign: "center",
+  },
 });

@@ -1,14 +1,51 @@
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
-import { Button, IconButton, Text, useTheme } from "react-native-paper";
-
-import { fetchAssetBySerial } from "@/constants/api";
-
 import { AssetActionDialogs } from "@/components/asset-detail/AssetActionDialogs";
 import { DetailCards } from "@/components/asset-detail/DetailCards";
 import { QRCodeCard } from "@/components/asset-detail/QRCodeCard";
 import { StatusBanner } from "@/components/asset-detail/StatusBanner";
+import { fetchAssetBySerial } from "@/services/asset.service";
+import { BackendAsset } from "@/types/api";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { Button, IconButton, Text, useTheme } from "react-native-paper";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+export interface AssetDetailView {
+  id: string | number;
+  serialNumber: string;
+  model: string;
+  manufacturer: string;
+  status: string;
+  assignedUserId: number;
+  assignedTo: string;
+  department: string;
+  location: string;
+  purchaseDate: string;
+  warrantyDate: string;
+}
+
+function normalizeAssetDetail(data: BackendAsset): AssetDetailView {
+  const resolvedUserId = Number(data.assignedUserId) || 0;
+  const resolvedAssignedTo =
+    data.assignedUser?.fullName ||
+    (resolvedUserId ? `User #${resolvedUserId}` : "Unassigned");
+  const resolvedDepartment =
+    data.assignedUser?.department || data.department || "N/A";
+
+  return {
+    id: data.id || data.assetId || data.serialNumber,
+    serialNumber: data.serialNumber,
+    model: data.modelName || data.model || "Unknown Model",
+    manufacturer: data.manufacturer || "N/A",
+    status: data.currentStatus || data.status || "Active",
+    assignedUserId: resolvedUserId,
+    assignedTo: resolvedAssignedTo,
+    department: resolvedDepartment,
+    location: data.location || "N/A",
+    purchaseDate: data.purchaseDate ? data.purchaseDate.split("T")[0] : "",
+    warrantyDate: data.warrantyExpiry ? data.warrantyExpiry.split("T")[0] : "",
+  };
+}
 
 export default function AssetInfoScreen() {
   const { id } = useLocalSearchParams();
@@ -17,7 +54,7 @@ export default function AssetInfoScreen() {
 
   const assetSerial = useMemo(() => (Array.isArray(id) ? id[0] : id), [id]);
 
-  const [asset, setAsset] = useState<any>(null);
+  const [asset, setAsset] = useState<AssetDetailView | null>(null);
   const [loading, setLoading] = useState(true);
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [statusVisible, setStatusVisible] = useState(false);
@@ -34,44 +71,7 @@ export default function AssetInfoScreen() {
       try {
         if (showLoading) setLoading(true);
         const data = await fetchAssetBySerial(assetSerial);
-
-        setAsset((prev: any) => {
-          const resolvedUserId =
-            Number(data.assignedUserId) ||
-            Number(prev?.assignedUserId) ||
-            0;
-
-          const resolvedAssignedTo =
-            data.assignedUser?.fullName ||
-            (data.assignedUserId
-              ? `User #${data.assignedUserId}`
-              : prev?.assignedTo || "Unassigned");
-
-          const resolvedDepartment =
-            data.assignedUser?.department ||
-            data.department ||
-            prev?.department ||
-            "N/A";
-
-          return {
-            ...data,
-            id: data.id || (data as any).assetId || data.serialNumber,
-            serialNumber: data.serialNumber,
-            model: data.modelName || data.model || "Unknown Model",
-            manufacturer: data.manufacturer || "N/A",
-            status: data.currentStatus || data.status || "Active",
-            assignedUserId: resolvedUserId,
-            assignedTo: resolvedAssignedTo,
-            department: resolvedDepartment,
-            location: data.location || "N/A",
-            purchaseDate: data.purchaseDate
-              ? data.purchaseDate.split("T")[0]
-              : "",
-            warrantyDate: data.warrantyExpiry
-              ? data.warrantyExpiry.split("T")[0]
-              : "",
-          };
-        });
+        setAsset(normalizeAssetDetail(data));
       } catch (err) {
         console.error("Failed to load asset details:", err);
         setAsset(null);
@@ -94,7 +94,7 @@ export default function AssetInfoScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.replace("/(tabs)" as any);
+      router.replace("/(tabs)");
     }
   };
 
@@ -102,7 +102,7 @@ export default function AssetInfoScreen() {
     return (
       <View
         style={[
-          styles.errorContainer,
+          styles.centerContainer,
           { backgroundColor: theme.colors.background },
         ]}
       >
@@ -113,9 +113,10 @@ export default function AssetInfoScreen() {
 
   if (!asset) {
     return (
-      <View
+      <SafeAreaView
+        edges={["top"]}
         style={[
-          styles.errorContainer,
+          styles.centerContainer,
           { backgroundColor: theme.colors.background },
         ]}
       >
@@ -130,15 +131,16 @@ export default function AssetInfoScreen() {
         >
           Asset Not Found
         </Text>
-        <Button mode="contained" onPress={handleBack} style={{ marginTop: 20 }}>
+        <Button mode="contained" onPress={handleBack} style={styles.backButton}>
           Go Back to List
         </Button>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <View
+    <SafeAreaView
+      edges={["top"]}
       style={[
         styles.mainContainer,
         { backgroundColor: theme.colors.background },
@@ -164,7 +166,7 @@ export default function AssetInfoScreen() {
             icon="pencil"
             onPress={() =>
               router.push({
-                pathname: "/asset/edit" as any,
+                pathname: "/asset/edit",
                 params: { id: asset.serialNumber },
               })
             }
@@ -200,7 +202,7 @@ export default function AssetInfoScreen() {
         onRefresh={() => loadAsset(false)}
         asset={asset}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -208,7 +210,7 @@ const styles = StyleSheet.create({
   mainContainer: {
     flex: 1,
   },
-  errorContainer: {
+  centerContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
@@ -217,8 +219,8 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingTop: 10,
     paddingHorizontal: 8,
+    paddingBottom: 4,
   },
   headerTitle: {
     fontWeight: "bold",
@@ -232,5 +234,8 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     gap: 10,
     marginBottom: 15,
+  },
+  backButton: {
+    marginTop: 20,
   },
 });

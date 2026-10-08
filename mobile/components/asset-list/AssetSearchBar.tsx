@@ -1,5 +1,5 @@
 import { STATUS_OPTIONS } from "@/constants/AssetConstants";
-import { useState } from "react";
+import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Button, Menu, TextInput } from "react-native-paper";
 
@@ -11,8 +11,15 @@ interface AssetSearchBarProps {
   onScanPress: () => void;
 }
 
+/**
+ * Filter options prepend "All" to the supported domain statuses.
+ */
 const FILTER_OPTIONS = ["All", ...(STATUS_OPTIONS || ["Active", "Stolen"])];
 
+/**
+ * Search and filter control panel for the asset inventory list.
+ * Includes text search with clear action, status filter dropdown, and barcode scan trigger.
+ */
 export default function AssetSearchBar({
   searchQuery,
   setSearchQuery,
@@ -20,10 +27,26 @@ export default function AssetSearchBar({
   setFilter,
   onScanPress,
 }: AssetSearchBarProps) {
-  const [visible, setVisible] = useState(false);
+  const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
+
+  /**
+   * Resets the active search query to empty.
+   */
+  const handleClearSearch = () => {
+    setSearchQuery("");
+  };
+
+  /**
+   * Updates status filter criteria and closes the dropdown menu.
+   */
+  const handleSelectFilter = (selectedOption: string) => {
+    setFilter(selectedOption);
+    setIsFilterMenuOpen(false);
+  };
 
   return (
     <View style={styles.container}>
+      {/* Search Input and Status Dropdown Filter */}
       <View style={styles.searchRow}>
         <TextInput
           mode="outlined"
@@ -33,46 +56,29 @@ export default function AssetSearchBar({
           dense
           autoCapitalize="none"
           autoCorrect={false}
+          returnKeyType="search"
           left={<TextInput.Icon icon="magnify" />}
           right={
             searchQuery ? (
               <TextInput.Icon
                 icon="close-circle"
-                onPress={() => setSearchQuery("")}
+                onPress={handleClearSearch}
               />
             ) : undefined
           }
           style={styles.searchInput}
         />
 
-        <Menu
-          visible={visible}
-          onDismiss={() => setVisible(false)}
-          anchor={
-            <Button
-              mode="outlined"
-              onPress={() => setVisible(true)}
-              style={styles.filterButton}
-              icon="filter-variant"
-              compact
-            >
-              {filter}
-            </Button>
-          }
-        >
-          {FILTER_OPTIONS.map((option) => (
-            <Menu.Item
-              key={option}
-              onPress={() => {
-                setFilter(option);
-                setVisible(false);
-              }}
-              title={option}
-            />
-          ))}
-        </Menu>
+        <FilterDropdownMenu
+          isOpen={isFilterMenuOpen}
+          activeFilter={filter}
+          onOpen={() => setIsFilterMenuOpen(true)}
+          onClose={() => setIsFilterMenuOpen(false)}
+          onSelect={handleSelectFilter}
+        />
       </View>
 
+      {/* Barcode / QR Camera Scanner Launcher */}
       <Button
         mode="contained-tonal"
         icon="qrcode-scan"
@@ -85,6 +91,51 @@ export default function AssetSearchBar({
   );
 }
 
+/**
+ * Dropdown anchor menu for selecting inventory status filters.
+ */
+function FilterDropdownMenu({
+  isOpen,
+  activeFilter,
+  onOpen,
+  onClose,
+  onSelect,
+}: {
+  isOpen: boolean;
+  activeFilter: string;
+  onOpen: () => void;
+  onClose: () => void;
+  onSelect: (option: string) => void;
+}) {
+  return (
+    <Menu
+      visible={isOpen}
+      onDismiss={onClose}
+      anchor={
+        <Button
+          mode="outlined"
+          onPress={onOpen}
+          style={styles.filterButton}
+          contentStyle={styles.filterButtonContent}
+          icon="filter-variant"
+          compact
+        >
+          {activeFilter}
+        </Button>
+      }
+    >
+      {FILTER_OPTIONS.map((option) => (
+        <Menu.Item
+          key={option}
+          onPress={() => onSelect(option)}
+          title={option}
+          leadingIcon={activeFilter === option ? "check" : undefined}
+        />
+      ))}
+    </Menu>
+  );
+}
+
 const styles = StyleSheet.create({
   container: {
     marginBottom: 20,
@@ -93,7 +144,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    marginBottom: 15,
+    marginBottom: 12,
   },
   searchInput: {
     flex: 1,
@@ -101,6 +152,10 @@ const styles = StyleSheet.create({
   filterButton: {
     justifyContent: "center",
     borderRadius: 8,
+    height: 44,
+  },
+  filterButtonContent: {
+    height: 44,
   },
   qrButton: {
     borderRadius: 8,

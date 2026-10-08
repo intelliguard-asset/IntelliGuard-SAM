@@ -1,7 +1,8 @@
-import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
-import { Surface, Text, useTheme } from "react-native-paper";
+import React from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { Surface, Text, TouchableRipple, useTheme } from "react-native-paper";
 
-interface Asset {
+export interface TableAssetItem {
   serialNumber: string;
   model: string;
   assignedTo: string;
@@ -11,31 +12,74 @@ interface Asset {
 }
 
 interface AssetTableProps {
-  assets: Asset[];
+  assets: TableAssetItem[];
   onAssetPress: (serialNumber: string) => void;
 }
 
+/**
+ * Fixed column widths to support consistent horizontal scrolling across screen sizes.
+ */
+const COLUMN_WIDTHS = {
+  serial: 140,
+  model: 180,
+  assigned: 150,
+  department: 130,
+  location: 130,
+  status: 120,
+} as const;
+
+/**
+ * Column metadata configuration for table header and cell rendering.
+ */
+interface TableColumnConfig {
+  key: keyof TableAssetItem;
+  label: string;
+  width: number;
+}
+
+const TABLE_COLUMNS: TableColumnConfig[] = [
+  { key: "serialNumber", label: "Serial Number", width: COLUMN_WIDTHS.serial },
+  { key: "model", label: "Model", width: COLUMN_WIDTHS.model },
+  { key: "assignedTo", label: "Assigned To", width: COLUMN_WIDTHS.assigned },
+  { key: "department", label: "Department", width: COLUMN_WIDTHS.department },
+  { key: "location", label: "Location", width: COLUMN_WIDTHS.location },
+  { key: "status", label: "Status", width: COLUMN_WIDTHS.status },
+];
+
+/**
+ * Resolves color palette tokens for asset status pills based on current theme.
+ */
+function resolveStatusColors(
+  status: string,
+  isDark: boolean,
+  fallbackBg: string,
+  fallbackText: string
+) {
+  const normalized = (status || "").toLowerCase();
+
+  if (normalized === "stolen") {
+    return {
+      bg: isDark ? "rgba(220, 38, 38, 0.2)" : "#fee2e2",
+      text: isDark ? "#fca5a5" : "#b91c1c",
+    };
+  }
+  if (normalized === "active") {
+    return {
+      bg: isDark ? "rgba(34, 197, 94, 0.2)" : "#dcfce7",
+      text: isDark ? "#86efac" : "#15803d",
+    };
+  }
+  return {
+    bg: fallbackBg,
+    text: fallbackText,
+  };
+}
+
+/**
+ * Horizontally scrollable data table displaying asset inventory records.
+ */
 export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
   const theme = useTheme();
-
-  const getStatusColors = (status: string) => {
-    if (status === "Stolen") {
-      return {
-        bg: theme.dark ? "rgba(220, 38, 38, 0.2)" : "#fee2e2",
-        text: theme.dark ? "#fca5a5" : "#b91c1c",
-      };
-    }
-    if (status === "Active") {
-      return {
-        bg: theme.dark ? "rgba(22, 163, 74, 0.2)" : "#dcfce7",
-        text: theme.dark ? "#86efac" : "#15803d",
-      };
-    }
-    return {
-      bg: theme.colors.surfaceVariant,
-      text: theme.colors.onSurfaceVariant,
-    };
-  };
 
   return (
     <Surface
@@ -52,7 +96,7 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
           contentContainerStyle={styles.scrollContent}
         >
           <View style={styles.contentWrapper}>
-            {/* Table Header */}
+            {/* Table Header Row */}
             <View
               style={[
                 styles.tableRow,
@@ -65,168 +109,150 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
                 },
               ]}
             >
-              <Text
-                style={[
-                  styles.cell,
-                  styles.headerCell,
-                  styles.colSerial,
-                  { color: theme.colors.onSurfaceVariant },
-                ]}
-              >
-                Serial Number
-              </Text>
-              <Text
-                style={[
-                  styles.cell,
-                  styles.headerCell,
-                  styles.colModel,
-                  { color: theme.colors.onSurfaceVariant },
-                ]}
-              >
-                Model
-              </Text>
-              <Text
-                style={[
-                  styles.cell,
-                  styles.headerCell,
-                  styles.colAssigned,
-                  { color: theme.colors.onSurfaceVariant },
-                ]}
-              >
-                Assigned To
-              </Text>
-              <Text
-                style={[
-                  styles.cell,
-                  styles.headerCell,
-                  styles.colDept,
-                  { color: theme.colors.onSurfaceVariant },
-                ]}
-              >
-                Department
-              </Text>
-              <Text
-                style={[
-                  styles.cell,
-                  styles.headerCell,
-                  styles.colLocation,
-                  { color: theme.colors.onSurfaceVariant },
-                ]}
-              >
-                Location
-              </Text>
-              <Text
-                style={[
-                  styles.cell,
-                  styles.headerCell,
-                  styles.colStatus,
-                  { color: theme.colors.onSurfaceVariant },
-                ]}
-              >
-                Status
-              </Text>
+              {TABLE_COLUMNS.map((column) => (
+                <Text
+                  key={column.key}
+                  style={[
+                    styles.cell,
+                    styles.headerCell,
+                    { width: column.width, color: theme.colors.onSurfaceVariant },
+                  ]}
+                >
+                  {column.label}
+                </Text>
+              ))}
             </View>
 
-            {/* Table Content */}
+            {/* Table Data Rows or Empty Fallback */}
             {assets.length === 0 ? (
-              <View style={styles.emptyContainer}>
-                <Text
-                  variant="bodyMedium"
-                  style={{ color: theme.colors.onSurfaceVariant }}
-                >
-                  No assets found matching the criteria.
-                </Text>
-              </View>
+              <EmptyTableState />
             ) : (
-              assets.map((item) => {
-                const statusColors = getStatusColors(item.status);
-
-                return (
-                  <TouchableOpacity
-                    key={item.serialNumber}
-                    activeOpacity={0.7}
-                    onPress={() => onAssetPress(item.serialNumber)}
-                    style={[
-                      styles.tableRow,
-                      { borderBottomColor: theme.colors.outlineVariant },
-                    ]}
-                  >
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.cell,
-                        styles.serialText,
-                        styles.colSerial,
-                        { color: theme.colors.onSurface },
-                      ]}
-                    >
-                      {item.serialNumber}
-                    </Text>
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.cell,
-                        styles.colModel,
-                        { color: theme.colors.onSurface },
-                      ]}
-                    >
-                      {item.model}
-                    </Text>
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.cell,
-                        styles.colAssigned,
-                        { color: theme.colors.onSurface },
-                      ]}
-                    >
-                      {item.assignedTo}
-                    </Text>
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.cell,
-                        styles.colDept,
-                        { color: theme.colors.onSurface },
-                      ]}
-                    >
-                      {item.department}
-                    </Text>
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.cell,
-                        styles.colLocation,
-                        { color: theme.colors.onSurface },
-                      ]}
-                    >
-                      {item.location}
-                    </Text>
-                    <View style={[styles.statusBadge, styles.colStatus]}>
-                      <View
-                        style={[
-                          styles.badge,
-                          { backgroundColor: statusColors.bg },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.badgeText,
-                            { color: statusColors.text },
-                          ]}
-                        >
-                          {item.status}
-                        </Text>
-                      </View>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })
+              assets.map((item) => (
+                <AssetTableRow
+                  key={item.serialNumber}
+                  item={item}
+                  onPress={() => onAssetPress(item.serialNumber)}
+                />
+              ))
             )}
           </View>
         </ScrollView>
       </View>
     </Surface>
+  );
+}
+
+/**
+ * Individual interactive asset record row.
+ */
+function AssetTableRow({
+  item,
+  onPress,
+}: {
+  item: TableAssetItem;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+
+  return (
+    <TouchableRipple
+      onPress={onPress}
+      style={[
+        styles.tableRow,
+        { borderBottomColor: theme.colors.outlineVariant },
+      ]}
+    >
+      <View style={styles.rowInner}>
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.cell,
+            styles.serialText,
+            { width: COLUMN_WIDTHS.serial, color: theme.colors.onSurface },
+          ]}
+        >
+          {item.serialNumber}
+        </Text>
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.cell,
+            { width: COLUMN_WIDTHS.model, color: theme.colors.onSurface },
+          ]}
+        >
+          {item.model}
+        </Text>
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.cell,
+            { width: COLUMN_WIDTHS.assigned, color: theme.colors.onSurface },
+          ]}
+        >
+          {item.assignedTo}
+        </Text>
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.cell,
+            { width: COLUMN_WIDTHS.department, color: theme.colors.onSurface },
+          ]}
+        >
+          {item.department}
+        </Text>
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.cell,
+            { width: COLUMN_WIDTHS.location, color: theme.colors.onSurface },
+          ]}
+        >
+          {item.location}
+        </Text>
+        <View style={[{ width: COLUMN_WIDTHS.status }, styles.statusBadge]}>
+          <StatusBadge status={item.status} />
+        </View>
+      </View>
+    </TouchableRipple>
+  );
+}
+
+/**
+ * Colored pill indicator representing asset lifecycle/security status.
+ */
+function StatusBadge({ status }: { status: string }) {
+  const theme = useTheme();
+  const colors = resolveStatusColors(
+    status,
+    theme.dark,
+    theme.colors.surfaceVariant,
+    theme.colors.onSurfaceVariant
+  );
+
+  return (
+    <View style={[styles.badge, { backgroundColor: colors.bg }]}>
+      <Text style={[styles.badgeText, { color: colors.text }]}>
+        {status}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * Empty inventory state indicator.
+ */
+function EmptyTableState() {
+  const theme = useTheme();
+
+  return (
+    <View style={styles.emptyContainer}>
+      <Text
+        variant="bodyMedium"
+        style={{ color: theme.colors.onSurfaceVariant }}
+      >
+        No assets found matching the criteria.
+      </Text>
+    </View>
   );
 }
 
@@ -245,14 +271,16 @@ const styles = StyleSheet.create({
   },
   contentWrapper: {
     minWidth: "100%",
-    width: "100%",
   },
   tableRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    width: "100%",
+  },
+  rowInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 14,
   },
   tableHeader: {
     paddingVertical: 12,
@@ -263,40 +291,16 @@ const styles = StyleSheet.create({
   },
   headerCell: {
     fontWeight: "bold",
-    fontSize: 13,
+    fontSize: 12,
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
   serialText: {
     fontWeight: "600",
   },
-  colSerial: {
-    flex: 1.4,
-    minWidth: 140,
-  },
-  colModel: {
-    flex: 2,
-    minWidth: 180,
-  },
-  colAssigned: {
-    flex: 1.4,
-    minWidth: 140,
-  },
-  colDept: {
-    flex: 1.2,
-    minWidth: 130,
-  },
-  colLocation: {
-    flex: 1.2,
-    minWidth: 130,
-  },
-  colStatus: {
-    flex: 1,
-    minWidth: 110,
-    alignItems: "flex-start",
-  },
   statusBadge: {
     paddingHorizontal: 12,
+    alignItems: "flex-start",
   },
   badge: {
     paddingVertical: 4,

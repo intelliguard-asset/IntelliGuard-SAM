@@ -1,18 +1,21 @@
+import { AssetFormData } from "@/hooks/useAssetForm";
+import React from "react";
 import { StyleSheet } from "react-native";
-import { Card, HelperText, Text, TextInput } from "react-native-paper";
+import { Card, Text, TextInput } from "react-native-paper";
 
 interface BasicInfoSectionProps {
-  form: {
-    serialNumber?: string;
-    model?: string;
-    manufacturer?: string;
-    status?: string;
-    [key: string]: any;
-  };
-  updateField: (field: string, value: string) => void;
+  form: Partial<AssetFormData>;
+  updateField: <K extends keyof AssetFormData>(
+    field: K,
+    value: AssetFormData[K]
+  ) => void;
   isEdit?: boolean;
 }
 
+/**
+ * Form section capturing primary asset identity details:
+ * Serial Number (immutable on edit), Model, Manufacturer, and lifecycle Status.
+ */
 export const BasicInfoSection = ({
   form,
   updateField,
@@ -25,6 +28,7 @@ export const BasicInfoSection = ({
           Basic Information
         </Text>
 
+        {/* Primary Identifier: Serial Number is locked in edit mode to preserve history */}
         <TextInput
           label="Serial Number *"
           value={form.serialNumber || ""}
@@ -33,9 +37,11 @@ export const BasicInfoSection = ({
           disabled={isEdit}
           autoCapitalize="characters"
           autoCorrect={false}
+          right={isEdit ? <TextInput.Icon icon="lock-outline" /> : undefined}
           style={styles.input}
         />
 
+        {/* Hardware Model Name */}
         <TextInput
           label="Model *"
           value={form.model || ""}
@@ -45,6 +51,7 @@ export const BasicInfoSection = ({
           style={styles.input}
         />
 
+        {/* Device Manufacturer */}
         <TextInput
           label="Manufacturer"
           value={form.manufacturer || ""}
@@ -54,7 +61,7 @@ export const BasicInfoSection = ({
           style={styles.input}
         />
 
-
+        {/* Status is managed exclusively via workflow transitions, so direct editing is disabled */}
         <TextInput
           label="Status"
           value={form.status || "Active"}

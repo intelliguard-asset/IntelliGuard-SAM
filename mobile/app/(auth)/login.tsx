@@ -1,13 +1,14 @@
-import { login } from "@/constants/api";
+import { login } from "@/services/auth.service";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
-  Alert,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
+  TextInput as NativeTextInput,
   View,
 } from "react-native";
 import {
@@ -20,6 +21,10 @@ import {
   useTheme,
 } from "react-native-paper";
 
+/**
+ * Login screen handling authentication credentials, inline input validation,
+ * secure password toggling, and development account shortcuts.
+ */
 export default function LoginScreen() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -29,9 +34,32 @@ export default function LoginScreen() {
 
   const theme = useTheme();
   const router = useRouter();
+  const passwordInputRef = useRef<NativeTextInput>(null);
 
+  /**
+   * Clears active error messaging when the user edits input fields.
+   */
+  const handleInputChange = (
+    setter: React.Dispatch<React.SetStateAction<string>>,
+    value: string
+  ) => {
+    setter(value);
+    if (errorMessage) {
+      setErrorMessage(null);
+    }
+  };
+
+  /**
+   * Validates form input, invokes the authentication service,
+   * and routes to the main app dashboard on success.
+   */
   const handleLogin = async () => {
-    if (!identifier.trim() || !password.trim()) {
+    Keyboard.dismiss();
+
+    const trimmedIdentifier = identifier.trim();
+    const trimmedPassword = password.trim();
+
+    if (!trimmedIdentifier || !trimmedPassword) {
       setErrorMessage("Please enter both username/email and password.");
       return;
     }
@@ -40,20 +68,24 @@ export default function LoginScreen() {
       setLoading(true);
       setErrorMessage(null);
 
-      await login(identifier.trim(), password);
-
+      await login(trimmedIdentifier, trimmedPassword);
       router.replace("/(tabs)");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Login failed:", err);
-      setErrorMessage(
-        err.message || "Invalid credentials or unable to connect to the server."
-      );
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Invalid credentials or unable to connect to the server.";
+      setErrorMessage(message);
     } finally {
       setLoading(false);
     }
   };
 
-  const fillTestCredentials = (user: string, pass: string) => {
+  /**
+   * Pre-fills credentials for rapid testing in development environments.
+   */
+  const handleSelectDevAccount = (user: string, pass: string) => {
     setIdentifier(user);
     setPassword(pass);
     setErrorMessage(null);
@@ -79,6 +111,7 @@ export default function LoginScreen() {
           ]}
           elevation={2}
         >
+          {/* Brand Logo & Header */}
           <View style={styles.logoContainer}>
             <Image
               source={require("@/assets/images/intelliGuardLogoWithText.png")}
@@ -106,41 +139,49 @@ export default function LoginScreen() {
             </Text>
           </View>
 
+          {/* Validation & Server Error Feedback */}
           {errorMessage && (
-            <HelperText type="error" visible={!!errorMessage} style={styles.helperText}>
+            <HelperText
+              type="error"
+              visible={Boolean(errorMessage)}
+              style={styles.helperText}
+            >
               {errorMessage}
             </HelperText>
           )}
 
+          {/* Credential Inputs */}
           <TextInput
             label="Username or Email"
             value={identifier}
             mode="outlined"
-            onChangeText={(text) => {
-              setIdentifier(text);
-              if (errorMessage) setErrorMessage(null);
-            }}
+            onChangeText={(text) => handleInputChange(setIdentifier, text)}
             style={styles.input}
-            keyboardType="default"
             autoCapitalize="none"
             autoCorrect={false}
+            autoComplete="username"
+            textContentType="username"
             disabled={loading}
+            returnKeyType="next"
+            onSubmitEditing={() => passwordInputRef.current?.focus()}
             left={<TextInput.Icon icon="account-outline" />}
           />
 
           <TextInput
+            ref={passwordInputRef}
             label="Password"
             value={password}
             mode="outlined"
             secureTextEntry={!isPasswordVisible}
-            onChangeText={(text) => {
-              setPassword(text);
-              if (errorMessage) setErrorMessage(null);
-            }}
+            onChangeText={(text) => handleInputChange(setPassword, text)}
             style={styles.input}
             autoCapitalize="none"
             autoCorrect={false}
+            autoComplete="current-password"
+            textContentType="password"
             disabled={loading}
+            returnKeyType="done"
+            onSubmitEditing={handleLogin}
             left={<TextInput.Icon icon="lock-outline" />}
             right={
               <TextInput.Icon
@@ -151,6 +192,7 @@ export default function LoginScreen() {
             }
           />
 
+          {/* Submission Action */}
           <Button
             mode="contained"
             onPress={handleLogin}
@@ -163,29 +205,49 @@ export default function LoginScreen() {
             {loading ? "Signing In..." : "Sign In"}
           </Button>
 
-          {/* Quick-fill helper chips for local development */}
-          <View style={styles.quickFillContainer}>
-            <Text variant="labelSmall" style={{ color: theme.colors.outline, marginBottom: 6 }}>
-              Quick Fill Test Accounts:
-            </Text>
-            <View style={styles.chipRow}>
-              <Chip
-                compact
-                onPress={() => fillTestCredentials("admin_01", "Admin123!")}
-              >
-                admin_01
-              </Chip>
-              <Chip
-                compact
-                onPress={() => fillTestCredentials("staff_johnd", "Staff123!")}
-              >
-                staff_johnd
-              </Chip>
-            </View>
-          </View>
+          {/* Development Quick-Fill Shortcuts */}
+          {__DEV__ && (
+            <DevTestCredentials onSelectAccount={handleSelectDevAccount} />
+          )}
         </Surface>
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+/**
+ * Dev-only shortcut bar for rapid credential switching.
+ */
+function DevTestCredentials({
+  onSelectAccount,
+}: {
+  onSelectAccount: (user: string, pass: string) => void;
+}) {
+  const theme = useTheme();
+
+  return (
+    <View style={styles.quickFillContainer}>
+      <Text
+        variant="labelSmall"
+        style={{ color: theme.colors.outline, marginBottom: 6 }}
+      >
+        Quick Fill Test Accounts:
+      </Text>
+      <View style={styles.chipRow}>
+        <Chip
+          compact
+          onPress={() => onSelectAccount("admin_01", "Admin123!")}
+        >
+          admin_01
+        </Chip>
+        <Chip
+          compact
+          onPress={() => onSelectAccount("staff_johnd", "Staff123!")}
+        >
+          staff_johnd
+        </Chip>
+      </View>
+    </View>
   );
 }
 
@@ -201,28 +263,26 @@ const styles = StyleSheet.create({
   loginCard: {
     borderRadius: 28,
     paddingHorizontal: 24,
-    paddingBottom: 28,
-    paddingTop: 0,
+    paddingVertical: 28,
   },
   logoContainer: {
     alignItems: "center",
     justifyContent: "center",
     width: "100%",
-    height: 260,
-    marginTop: -10,
+    height: 180,
+    marginBottom: 8,
   },
   logo: {
-    width: 300,
-    height: 300,
+    width: 220,
+    height: 180,
   },
   textContainer: {
-    marginTop: -30,
-    marginBottom: 16,
+    marginBottom: 20,
   },
   title: {
     textAlign: "center",
     fontWeight: "800",
-    marginBottom: 2,
+    marginBottom: 4,
   },
   subtitle: {
     textAlign: "center",

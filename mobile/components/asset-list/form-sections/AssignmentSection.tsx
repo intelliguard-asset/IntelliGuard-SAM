@@ -1,5 +1,9 @@
+import { AssetFormData } from "@/hooks/useAssetForm";
+import { searchUsersByName } from "@/services/user.service";
+import { UserSummary } from "@/types/api";
 import React, { useEffect, useRef, useState } from "react";
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,36 +20,39 @@ import {
   useTheme,
 } from "react-native-paper";
 
-import { searchUsersByName, UserSummary } from "@/constants/api";
-
 interface AssignmentSectionProps {
-  form: {
-    assignedTo?: string;
-    department?: string;
-    location?: string;
-    assignedUserId?: number | null;
-    [key: string]: any;
-  };
-  updateField: (field: string, value: any) => void;
+  form: Partial<AssetFormData>;
+  updateField: <K extends keyof AssetFormData>(
+    field: K,
+    value: AssetFormData[K]
+  ) => void;
 }
 
+const DEBOUNCE_DELAY_MS = 300;
+const MAX_SUGGESTIONS_DISPLAYED = 5;
+
+/**
+ * Form section capturing asset custodian, organizational department, and physical location.
+ * Features debounced live user search with automatic location/department cascading.
+ */
 export const AssignmentSection = ({
   form,
   updateField,
 }: AssignmentSectionProps) => {
-  const theme = useTheme();
-
   const [searchQuery, setSearchQuery] = useState(form.assignedTo || "");
   const [suggestions, setSuggestions] = useState<UserSummary[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
 
+  // Guard ref to prevent triggering an API search immediately after tapping a result
   const isSelectingRef = useRef(false);
 
+  // Synchronize local search input if form model changes externally
   useEffect(() => {
     setSearchQuery(form.assignedTo || "");
   }, [form.assignedTo]);
 
+  // Debounced search effect querying user directory
   useEffect(() => {
     if (isSelectingRef.current) {
       isSelectingRef.current = false;
@@ -62,24 +69,26 @@ export const AssignmentSection = ({
         setIsSearching(true);
         const results = await searchUsersByName(searchQuery);
         setSuggestions(results || []);
-      } catch (err) {
+      } catch (err: unknown) {
         console.error("Failed to query users:", err);
         setSuggestions([]);
       } finally {
         setIsSearching(false);
       }
-    }, 300);
+    }, DEBOUNCE_DELAY_MS);
 
     return () => clearTimeout(timer);
   }, [searchQuery, showDropdown]);
 
+  /**
+   * Applies selected user profile to the form, autofilling department and location.
+   */
   const handleSelectUser = (user: UserSummary) => {
     isSelectingRef.current = true;
 
     setSearchQuery(user.fullName);
     updateField("assignedTo", user.fullName);
     updateField("assignedUserId", user.userId);
-
     updateField("department", user.department || "");
     updateField("location", user.location || "");
 
@@ -87,8 +96,21 @@ export const AssignmentSection = ({
     setSuggestions([]);
   };
 
+  /**
+   * Handles user typing in the assigned field and clears user ID if input is empty.
+   */
+  const handleSearchTextChange = (text: string) => {
+    setSearchQuery(text);
+    updateField("assignedTo", text);
+    if (!text.trim()) {
+      updateField("assignedUserId", 0);
+    }
+    setShowDropdown(true);
+  };
+
   return (
     <>
+      {/* Tap backdrop to dismiss dropdown */}
       {showDropdown && (
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -102,18 +124,12 @@ export const AssignmentSection = ({
             Assignment Details
           </Text>
 
+          {/* Autocomplete Search Input */}
           <View style={styles.autocompleteWrapper}>
             <TextInput
               label="Assigned To"
               value={searchQuery}
-              onChangeText={(text) => {
-                setSearchQuery(text);
-                updateField("assignedTo", text);
-                if (!text.trim()) {
-                  updateField("assignedUserId", 0);
-                }
-                setShowDropdown(true);
-              }}
+              onChangeText={handleSearchTextChange}
               onFocus={() => setShowDropdown(true)}
               mode="outlined"
               autoCapitalize="words"
@@ -127,41 +143,14 @@ export const AssignmentSection = ({
             />
 
             {showDropdown && suggestions.length > 0 && (
-              <Surface
-                style={[
-                  styles.dropdown,
-                  { backgroundColor: theme.colors.elevation.level3 },
-                ]}
-                elevation={5}
-              >
-                <ScrollView
-                  keyboardShouldPersistTaps="handled"
-                  nestedScrollEnabled
-                  showsVerticalScrollIndicator
-                >
-                  {suggestions.slice(0, 5).map((user, index) => {
-                    const subtitle = [user.department, user.location]
-                      .filter(Boolean)
-                      .join(" • ");
-
-                    return (
-                      <React.Fragment key={user.userId}>
-                        <List.Item
-                          title={user.fullName}
-                          description={subtitle || undefined}
-                          left={(props) => <List.Icon {...props} icon="account" />}
-                          onPress={() => handleSelectUser(user)}
-                          style={styles.suggestionItem}
-                        />
-                        {index < Math.min(suggestions.length, 5) - 1 && <Divider />}
-                      </React.Fragment>
-                    );
-                  })}
-                </ScrollView>
-              </Surface>
+              <UserSuggestionDropdown
+                suggestions={suggestions}
+                onSelectUser={handleSelectUser}
+              />
             )}
           </View>
 
+          {/* Department Field */}
           <TextInput
             label="Department"
             value={form.department || ""}
@@ -171,6 +160,7 @@ export const AssignmentSection = ({
             style={styles.input}
           />
 
+          {/* Physical Location Field */}
           <TextInput
             label="Location"
             value={form.location || ""}
@@ -185,11 +175,61 @@ export const AssignmentSection = ({
   );
 };
 
+/**
+ * Floating suggestion overlay presenting matching employee directory records.
+ */
+function UserSuggestionDropdown({
+  suggestions,
+  onSelectUser,
+}: {
+  suggestions: UserSummary[];
+  onSelectUser: (user: UserSummary) => void;
+}) {
+  const theme = useTheme();
+  const visibleSuggestions = suggestions.slice(0, MAX_SUGGESTIONS_DISPLAYED);
+
+  return (
+    <Surface
+      style={[
+        styles.dropdown,
+        { backgroundColor: theme.colors.elevation.level3 },
+      ]}
+      elevation={5}
+    >
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled
+        showsVerticalScrollIndicator
+      >
+        {visibleSuggestions.map((user, index) => {
+          const subtitle = [user.department, user.location]
+            .filter(Boolean)
+            .join(" • ");
+
+          return (
+            <React.Fragment key={user.userId}>
+              <List.Item
+                title={user.fullName}
+                description={subtitle || undefined}
+                left={(props) => <List.Icon {...props} icon="account" />}
+                onPress={() => onSelectUser(user)}
+                style={styles.suggestionItem}
+              />
+              {index < visibleSuggestions.length - 1 && <Divider />}
+            </React.Fragment>
+          );
+        })}
+      </ScrollView>
+    </Surface>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
     marginBottom: 16,
     borderRadius: 12,
-    overflow: "visible",
+    overflow: Platform.OS === "android" ? "visible" : "visible",
+    zIndex: 10,
   },
   title: {
     fontWeight: "bold",

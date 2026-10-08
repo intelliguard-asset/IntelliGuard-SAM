@@ -8,7 +8,11 @@
     "scheme": "smartassetmanager",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "IntelliGuard requires camera access to scan barcodes and asset QR tags.",
+        "NSPhotoLibraryUsageDescription": "IntelliGuard requires photo library access to upload invoice receipts."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -17,6 +21,11 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
+      "permissions": [
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -37,7 +46,20 @@
           }
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "IntelliGuard requires camera access to scan barcodes and asset QR tags."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "IntelliGuard requires photo library access to upload invoice receipts.",
+          "cameraPermission": "IntelliGuard requires camera access to capture invoice receipts."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

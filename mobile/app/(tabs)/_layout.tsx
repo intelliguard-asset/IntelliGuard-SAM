@@ -1,25 +1,25 @@
 import Header from "@/components/Header";
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import { Colors } from "@/constants/theme";
-import { useColorScheme } from "@/hooks/use-color-scheme";
 import { Tabs } from "expo-router";
 import React from "react";
 import { StyleSheet, View } from "react-native";
+import { useTheme } from "react-native-paper";
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
-  const activeScheme = colorScheme === "dark" ? "dark" : "light";
+  const theme = useTheme();
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Header />
 
       <Tabs
         screenOptions={{
-          tabBarActiveTintColor: Colors[activeScheme].tint,
+          tabBarActiveTintColor: theme.colors.primary,
+          tabBarInactiveTintColor: theme.colors.onSurfaceVariant,
           headerShown: false,
           tabBarStyle: {
-            backgroundColor: activeScheme === "dark" ? "#121212" : "#ffffff",
+            backgroundColor: theme.colors.elevation.level2,
+            borderTopColor: theme.colors.outlineVariant,
           },
         }}
       >
@@ -28,45 +28,18 @@ export default function TabLayout() {
           options={{
             title: "Dashboard",
             tabBarIcon: ({ color }) => (
-              <IconSymbol size={28} name="house.fill" color={color} />
+              <IconSymbol size={26} name="house.fill" color={color} />
             ),
           }}
         />
 
         <Tabs.Screen
-          name="AssetList"
+          name="assetPage"
           options={{
             title: "Assets",
             tabBarIcon: ({ color }) => (
-              <IconSymbol size={28} name="list.bullet" color={color} />
+              <IconSymbol size={26} name="list.bullet" color={color} />
             ),
-          }}
-        />
-
-        <Tabs.Screen
-          name="AddAsset"
-          options={{
-            href: null,
-            title: "Add New Asset",
-            tabBarStyle: { display: "none" },
-          }}
-        />
-
-        <Tabs.Screen
-          name="asset/[id]"
-          options={{
-            href: null,
-            title: "Asset Details",
-            tabBarStyle: { display: "none" },
-          }}
-        />
-
-        <Tabs.Screen
-          name="asset/edit"
-          options={{
-            href: null,
-            title: "Edit Asset",
-            tabBarStyle: { display: "none" },
           }}
         />
       </Tabs>
