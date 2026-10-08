@@ -183,7 +183,6 @@ def estimate_skew_angle(pil_image):
     lengths = []
 
     # Normalize OpenCV's output to one row per line segment.
-    # Each segment contains x1, y1, x2, and y2.
     line_segments = np.asarray(lines).reshape(-1, 4)
 
     for x1, y1, x2, y2 in line_segments:
@@ -579,6 +578,8 @@ def extract_money_after_label(text, label):
 
 
 def extract_total_amount(text):
+    """Extract and normalize a monetary total from one OCR text."""
+
     for label in (
         "GRAND TOTAL",
         "Total Amount Due",
@@ -593,6 +594,41 @@ def extract_total_amount(text):
             return value
 
     return None
+
+
+def select_consensus_total(ocr_texts):
+    """
+    Return a total only when the OCR passes provide consistent evidence.
+
+    Rules:
+    - At least two OCR passes must recognize the same amount.
+    - Any conflicting recognized amount causes the result to be rejected.
+    - Missing amounts do not count as agreement or disagreement.
+    - Never concatenate OCR passes when evaluating monetary consensus.
+
+    This is a conservative agreement check, not a statistical
+    confidence score or a guarantee that the value is correct.
+    """
+    amounts = [
+        extract_total_amount(text)
+        for text in ocr_texts
+    ]
+
+    recognized_amounts = [
+        amount
+        for amount in amounts
+        if amount is not None
+    ]
+
+    # One OCR pass is not sufficient evidence for a financial total.
+    if len(recognized_amounts) < 2:
+        return None
+
+    # Even two agreeing passes cannot override a conflicting third pass.
+    if len(set(recognized_amounts)) != 1:
+        return None
+
+    return recognized_amounts[0]
 
 
 def extract_fields(text):
@@ -630,12 +666,18 @@ def process_uploaded_image(image_file):
         key=score_text,
     )
 
+    # Keep the existing combined-text approach for vendor/date extraction.
     combined_text = "\n\n".join(
         ocr_texts
     )
 
     fields = extract_fields(
         combined_text
+    )
+
+    # Evaluate totals independently, without joining unrelated OCR passes.
+    fields["totalAmount"] = select_consensus_total(
+        ocr_texts
     )
 
     return {
