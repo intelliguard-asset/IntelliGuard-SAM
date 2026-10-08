@@ -1,3 +1,4 @@
+
 from app import (
     extract_fields,
     extract_invoice_date,
@@ -59,3 +60,31 @@ def test_extract_fields_returns_expected_structure():
         "invoiceDate": "September 27, 2026",
         "totalAmount": "125.50",
     }
+
+
+# Regression: sample2.jpg contains no identifiable vendor.
+# "CASH RECEIPT" is a document heading, not a business name.
+def test_vendor_name_ignores_cash_receipt_heading():
+    lines = [
+        "CASH RECEIPT",
+        "Address: 1234 Lorem Ipsum, Dolor",
+        "Tel: 123-456-7890",
+        "Date: 01-01-2018",
+        "Total 84.80",
+        "THANK YOU",
+    ]
+
+    assert extract_vendor_name(lines) is None
+
+
+# An explicit seller should still be recognized correctly.
+def test_vendor_name_preserves_explicit_seller():
+    lines = [
+        "CASH RECEIPT",
+        "Seller:",
+        "Northstar Technologies",
+        "Date: 01-01-2018",
+        "Total: 84.80",
+    ]
+
+    assert extract_vendor_name(lines) == "Northstar Technologies"

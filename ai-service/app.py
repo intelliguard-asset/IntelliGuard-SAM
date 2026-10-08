@@ -1,3 +1,4 @@
+
 import os
 import re
 import shutil
@@ -69,12 +70,10 @@ HTML_PAGE = """
 </head>
 <body>
     <h1>IntelliGuard OCR Invoice Tester</h1>
-
     <p>
         Upload an invoice image to test the OCR service.
         The response will be returned as JSON.
     </p>
-
     <form action="/ocr" method="post" enctype="multipart/form-data">
         <input type="file" name="image" accept="image/*" required>
         <button type="submit">Upload and Scan</button>
@@ -180,101 +179,136 @@ def score_text(text):
 
 
 def extract_vendor_name(lines):
-    for i, line in enumerate(lines):
-        if line.lower().startswith("seller:"):
-            if i + 1 < len(lines):
-                next_line = lines[i + 1].strip()
+    """Identify a seller while avoiding document headings and customer details."""
 
-                if next_line:
-                    return next_line
+    cleaned_lines = [line.strip() for line in lines if line.strip()]
 
-    for line in lines:
-        cleaned = line.strip()
-        lower = cleaned.lower()
-
-        if lower.startswith("bill to "):
-            candidate = cleaned[8:].strip()
-
-            if candidate:
-                return candidate
-
-    for line in lines:
-        if "company name" in line.lower():
-            cleaned = line.strip()
-            cleaned = re.sub(
-                r"(?i)^bill to\s+",
-                "",
-                cleaned,
-            ).strip()
-
-            if cleaned:
-                return cleaned
-
-    for i in range(len(lines) - 1):
-        line1 = lines[i].strip()
-        line2 = lines[i + 1].strip()
-
-        if (
-            re.fullmatch(
-                r"[A-Za-z][A-Za-z\s]{2,}",
-                line1,
-            )
-            and "&" in line2
-        ):
-            return f"{line1} {line2}"
-
-    for line in lines:
-        cleaned = line.strip()
-
-        if "& CO" in cleaned.upper():
-            return cleaned
-
-    ignore_words = [
-        "bill to",
-        "invoice",
-        "invoice no",
-        "invoice number",
-        "date",
-        "due date",
-        "client name",
-        "company address",
-        "phone number",
-        "email",
-        "email/ website",
-        "payment method",
-        "description",
-        "subtotal",
-        "sub total",
-        "tax",
-        "grand total",
+    excluded_patterns = [
+        r"^(?:cash\s+receipt|receipt|cash\s+bill|invoice)$",
+        r"^(?:thank\s+you|thank\s+you\s+for.*)$",
+        r"^(?:bill\s+to|ship\s+to|buyer|customer|client)\b",
+        r"^(?:date|due\s+date|invoice\s+date|invoice\s+no|invoice\s+number)\b",
+        r"^(?:address|tel|telephone|phone|email|website)\b",
+        r"^(?:subtotal|sub[\s-]*total|grand\s+total|total|balance|amount\s+due)\b",
+        r"^(?:tax|sales\s+tax|payment|payment\s+method)\b",
+        r"^(?:description|quantity|unit\s+price|price)\b",
+        r"^(?:item|qty|thank you|terms?\s*(?:and|&)\s*conditions?)\b",
     ]
 
-    for line in lines[:15]:
-        cleaned = line.strip()
+    def is_valid_vendor(candidate):
+        candidate = candidate.strip().strip("[]").strip()
 
-        if not cleaned:
+        if len(candidate) < 3 or not any(char.isalpha() for char in candidate):
+            return False
+
+        if "@" in candidate or "http" in candidate.lower():
+            return False
+
+        if re.search(r"\d{3,}", candidate):
+            return False
+
+        return not any(
+            re.search(pattern, candidate, re.IGNORECASE)
+            for pattern in excluded_patterns
+        )
+
+    # Priority 1: Explicit seller/vendor labels.
+    for index, line in enumerate(cleaned_lines):
+        match = re.match(
+            r"^(?:seller|vendor|merchant|supplier)\s*:\s*(.*)$",
+            line,
+            re.IGNORECASE,
+        )
+
+        if not match:
             continue
 
-        if len(cleaned) < 3:
+        inline = match.group(1).strip()
+
+        if inline and is_valid_vendor(inline):
+            return inline.strip("[]")
+
+        if index + 1 < len(cleaned_lines):
+            next_line = cleaned_lines[index + 1]
+
+            if is_valid_vendor(next_line):
+                return next_line.strip("[]")
+
+    # Priority 2: Explicit company-name labels.
+    for index, line in enumerate(cleaned_lines):
+        match = re.match(
+            r"^company\s+name\s*:\s*(.*)$",
+            line,
+            re.IGNORECASE,
+        )
+
+        if not match:
             continue
 
-        if cleaned.isdigit():
-            continue
+        inline = match.group(1).strip()
 
-        if "@" in cleaned:
-            continue
+        if inline and is_valid_vendor(inline):
+            return inline.strip("[]")
 
-        if any(
-            word in cleaned.lower()
-            for word in ignore_words
+        if index + 1 < len(cleaned_lines):
+            next_line = cleaned_lines[index + 1]
+
+            if is_valid_vendor(next_line):
+                return next_line.strip("[]")
+
+    # Priority 3: Handle business names split across lines.
+    # Example:
+    # LICERIA
+    # & CO.
+    for index, line in enumerate(cleaned_lines[:20]):
+        if index == 0 or not re.fullmatch(
+            r"&\s*co\.?",
+            line,
+            re.IGNORECASE,
         ):
             continue
 
-        if re.search(r"\d{3,}", cleaned):
-            continue
+        previous_line = cleaned_lines[index - 1]
 
-        return cleaned
+        if (
+            is_valid_vendor(previous_line)
+            and len(previous_line.split()) <= 5
+            and re.fullmatch(
+                r"[A-Za-z][A-Za-z\s.'-]*",
+                previous_line,
+            )
+        ):
+            return f"{previous_line} {line}"
 
+    # Priority 4: Recognizable business-name patterns.
+    business_suffix = re.compile(
+        r"(?:\b(?:inc|ltd|llc|corp|corporation|technologies|"
+        r"solutions|enterprises)\b|&\s*co\b\.?)",
+        re.IGNORECASE,
+    )
+
+    for line in cleaned_lines[:20]:
+        if is_valid_vendor(line) and business_suffix.search(line):
+            return line.strip("[]")
+
+    # Priority 5: Preserve sample template company placeholders.
+    for line in cleaned_lines[:20]:
+        if re.fullmatch(
+            r"\[?your company name\]?",
+            line,
+            re.IGNORECASE,
+        ):
+            return line.strip("[]")
+
+        # OCR may merge text from multiple columns.
+        if re.search(
+            r"\byour company name\b",
+            line,
+            re.IGNORECASE,
+        ):
+            return "Your Company Name"
+
+    # No trustworthy merchant name found.
     return None
 
 
@@ -339,7 +373,7 @@ def extract_invoice_date(text):
 
 def extract_money_after_label(text, label):
     pattern = (
-        rf"{label}\s*[:\-]?\s*[#$]?\s*"
+        rf"{label}\s*[:\\-]?\s*[#$]?\s*"
         rf"(\d+(?:[.,]\d{{2}})?)"
     )
 
