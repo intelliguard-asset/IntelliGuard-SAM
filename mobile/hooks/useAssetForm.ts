@@ -1,105 +1,133 @@
-import { Asset } from "@/constants/MockData";
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useState } from "react";
 import { Keyboard } from "react-native";
 
-export const useAssetForm = (initialData?: Asset) => {
-  const [form, setForm] = useState<Asset>(
-    initialData || {
-      serialNumber: "",
-      model: "",
-      status: "Active",
-      assignedTo: "",
-      department: "",
-      location: "",
-      purchaseDate: "",
-      warrantyDate: "",
-      manufacturer: "",
-    },
-  );
+export interface AssetFormData {
+  serialNumber: string;
+  model: string;
+  status: string;
+  assignedTo?: string;
+  assignedUserId?: number | null;
+  department?: string;
+  location?: string;
+  purchaseDate?: string;
+  warrantyDate?: string;
+  manufacturer?: string;
+}
+
+const DEFAULT_FORM_STATE: AssetFormData = {
+  serialNumber: "",
+  model: "",
+  status: "Active",
+  assignedTo: "",
+  assignedUserId: 0,
+  department: "",
+  location: "Lab",
+  purchaseDate: "",
+  warrantyDate: "",
+  manufacturer: "",
+};
+
+/**
+ * Standard image compression and editing options for invoice attachments.
+ */
+const INVOICE_IMAGE_PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
+  allowsEditing: true,
+  quality: 0.8,
+};
+
+/**
+ * Evaluates whether an expiry string corresponds to an expired date relative to today.
+ */
+export function checkIsWarrantyExpired(expiryDate?: string): boolean {
+  if (!expiryDate || !expiryDate.trim() || expiryDate.toLowerCase() === "yyyy-mm-dd") {
+    return false;
+  }
+  const expiry = new Date(expiryDate);
+  if (isNaN(expiry.getTime())) return false;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return expiry < today;
+}
+
+/**
+ * Custom hook encapsulating asset creation/editing form state, field validation,
+ * image acquisition for OCR, and modal date picker triggers.
+ */
+export const useAssetForm = (initialData?: Partial<AssetFormData>) => {
+  const [form, setForm] = useState<AssetFormData>({
+    ...DEFAULT_FORM_STATE,
+    ...initialData,
+  });
 
   const [image, setImage] = useState<string | null>(null);
-
   const [showPurchasePicker, setShowPurchasePicker] = useState(false);
   const [showWarrantyPicker, setShowWarrantyPicker] = useState(false);
 
+  // Sync external prefilled data (e.g., when editing an existing asset)
   useEffect(() => {
     if (initialData) {
-      setForm(initialData);
+      setForm((prev) => ({
+        ...prev,
+        ...initialData,
+      }));
     }
   }, [initialData]);
 
-  const getWarrantyInfo = (expiryDate?: string) => {
-    if (
-      !expiryDate ||
-      expiryDate.trim() === "" ||
-      expiryDate === "yyyy-mm-dd"
-    ) {
-      return { label: "No Data", color: "#6b7280", isExpired: false };
-    }
-
-    const expiry = new Date(expiryDate);
-    if (isNaN(expiry.getTime())) {
-      return { label: "Invalid Date", color: "#6b7280", isExpired: false };
-    }
-
-    const today = new Date();
-    const isExpired = expiry < today;
-
-    return {
-      label: isExpired ? "Expired" : "Active",
-      color: isExpired ? "#dc2626" : "#16a34a",
-      isExpired,
-    };
-  };
-
-  // Accepts any keyof Asset or general string field
-  const updateField = (field: keyof Asset | string, value: any) => {
+  /**
+   * Updates a specific field on the asset form with strict type checking.
+   */
+  const updateField = <K extends keyof AssetFormData>(
+    field: K,
+    value: AssetFormData[K]
+  ) => {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
+  /**
+   * Dismisses the virtual keyboard before showing native date picker overlays.
+   */
   const triggerPicker = (type: "purchase" | "warranty") => {
     Keyboard.dismiss();
     setTimeout(() => {
-      if (type === "purchase") setShowPurchasePicker(true);
-      else setShowWarrantyPicker(true);
+      if (type === "purchase") {
+        setShowPurchasePicker(true);
+      } else {
+        setShowWarrantyPicker(true);
+      }
     }, 100);
   };
 
+  /**
+   * Captures an image from either the device camera or the photo library.
+   */
   const pickImage = async (useCamera: boolean) => {
-    const options: ImagePicker.ImagePickerOptions = {
-      allowsEditing: true,
-      quality: 0.8,
-    };
-
     const result = useCamera
-      ? await ImagePicker.launchCameraAsync(options)
-      : await ImagePicker.launchImageLibraryAsync(options);
+      ? await ImagePicker.launchCameraAsync(INVOICE_IMAGE_PICKER_OPTIONS)
+      : await ImagePicker.launchImageLibraryAsync(INVOICE_IMAGE_PICKER_OPTIONS);
 
     if (!result.canceled && result.assets?.[0]?.uri) {
       setImage(result.assets[0].uri);
     }
   };
 
+  /**
+   * Discards the currently selected invoice image.
+   */
   const removeImage = () => setImage(null);
 
-  const isFormValid =
-    form.serialNumber.trim() !== "" && form.model.trim() !== "";
-
+  /**
+   * Resets form fields and attachments to default states.
+   */
   const resetForm = () => {
-    setForm({
-      serialNumber: "",
-      model: "",
-      status: "Active",
-      assignedTo: "",
-      department: "",
-      location: "",
-      purchaseDate: "",
-      warrantyDate: "",
-      manufacturer: "",
-    });
+    setForm(DEFAULT_FORM_STATE);
     setImage(null);
   };
+
+  // Basic required field constraints
+  const isFormValid =
+    form.serialNumber.trim() !== "" && form.model.trim() !== "";
 
   return {
     form,
@@ -114,7 +142,6 @@ export const useAssetForm = (initialData?: Asset) => {
     showWarrantyPicker,
     setShowWarrantyPicker,
     triggerPicker,
-    getWarrantyInfo,
-    warrantyStatus: getWarrantyInfo(form.warrantyDate),
+    isWarrantyExpired: checkIsWarrantyExpired(form.warrantyDate),
   };
 };

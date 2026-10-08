@@ -1,13 +1,15 @@
-export const STATUS_OPTIONS = ["Active", "Stolen"];
+export const STATUS_OPTIONS = ["Active", "Stolen"] as const;
+
+export type AssetStatusOption = (typeof STATUS_OPTIONS)[number];
 
 export const DEFAULT_ASSET_STATE = {
   serialNumber: "",
   modelName: "",
   manufacturer: "",
-  currentStatus: "Active",
-  assignedUserId: "",
+  currentStatus: "Active" as AssetStatusOption,
+  assignedUserId: 0 as number | null,
   department: "",
-  location: "",
+  location: "Lab",
   purchaseDate: "",
   warrantyDate: "",
   image: null as string | null,

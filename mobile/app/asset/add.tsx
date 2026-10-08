@@ -2,8 +2,9 @@ import { AssignmentSection } from "@/components/asset-list/form-sections/Assignm
 import { BasicInfoSection } from "@/components/asset-list/form-sections/BasicInfoSection";
 import { InvoiceSection } from "@/components/asset-list/form-sections/InvoiceSection";
 import { WarrantySection } from "@/components/asset-list/form-sections/WarrantySection";
-import { createAsset } from "@/constants/api";
 import { useAssetForm } from "@/hooks/useAssetForm";
+import { createAsset } from "@/services/asset.service";
+import { AssetPayload, AssetStatus } from "@/types/api";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
@@ -15,6 +16,7 @@ import {
   View,
 } from "react-native";
 import { Button, IconButton, Text, useTheme } from "react-native-paper";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function AddAssetScreen() {
   const theme = useTheme();
@@ -41,7 +43,7 @@ export default function AddAssetScreen() {
     if (router.canGoBack()) {
       router.back();
     } else {
-      router.navigate("/(tabs)" as any);
+      router.replace("/(tabs)");
     }
   };
 
@@ -49,29 +51,31 @@ export default function AddAssetScreen() {
     try {
       setSubmitting(true);
 
-      const assignedUserId = Number((form as any).assignedUserId) || 0;
-
-      const cleanDate = (date?: string) => {
-        if (!date || date.trim() === "" || date === "yyyy-mm-dd") return "";
+      const sanitizeDate = (date?: string | null): string | null => {
+        if (!date || date.trim() === "" || date.toLowerCase() === "yyyy-mm-dd") {
+          return null;
+        }
         return date.trim();
       };
 
-      await createAsset({
+      const payload: AssetPayload = {
         serialNumber: form.serialNumber.trim(),
         modelName: form.model.trim(),
         manufacturer: form.manufacturer?.trim() || "Unknown",
         location: form.location?.trim() || "Lab",
-        assignedUserId: assignedUserId,
-        purchaseDate: cleanDate(form.purchaseDate),
-        warrantyExpiry: cleanDate(form.warrantyDate),
-        currentStatus: (form.status as any) || "Active",
-      });
+        assignedUserId: Number(form.assignedUserId) || 0,
+        purchaseDate: sanitizeDate(form.purchaseDate),
+        warrantyExpiry: sanitizeDate(form.warrantyDate),
+        currentStatus: (form.status as AssetStatus) || "Active",
+      };
+
+      await createAsset(payload);
 
       resetForm();
       if (router.canGoBack()) {
         router.back();
       } else {
-        router.navigate("/(tabs)" as any);
+        router.replace("/(tabs)");
       }
     } catch (error: any) {
       console.error("Create Asset Failed:", error);
@@ -85,15 +89,13 @@ export default function AddAssetScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={styles.keyboardContainer}
+    <SafeAreaView
+      edges={["top"]}
+      style={[styles.mainContainer, { backgroundColor: theme.colors.background }]}
     >
-      <View
-        style={[
-          styles.mainContainer,
-          { backgroundColor: theme.colors.background },
-        ]}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={styles.keyboardContainer}
       >
         <View style={styles.subHeader}>
           <IconButton icon="arrow-left" size={24} onPress={handleExit} />
@@ -163,16 +165,16 @@ export default function AddAssetScreen() {
             </Button>
           </View>
         </ScrollView>
-      </View>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  keyboardContainer: {
+  mainContainer: {
     flex: 1,
   },
-  mainContainer: {
+  keyboardContainer: {
     flex: 1,
   },
   subHeader: {

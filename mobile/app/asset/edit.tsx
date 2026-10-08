@@ -1,3 +1,9 @@
+import { AssignmentSection } from "@/components/asset-list/form-sections/AssignmentSection";
+import { BasicInfoSection } from "@/components/asset-list/form-sections/BasicInfoSection";
+import { WarrantySection } from "@/components/asset-list/form-sections/WarrantySection";
+import { useAssetForm } from "@/hooks/useAssetForm";
+import { fetchAssetBySerial, updateAsset } from "@/services/asset.service";
+import { AssetPayload, AssetStatus } from "@/types/api";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -10,13 +16,7 @@ import {
   View,
 } from "react-native";
 import { Button, IconButton, Text, useTheme } from "react-native-paper";
-
-import { useAssetForm } from "@/hooks/useAssetForm";
-import { fetchAssetBySerial, updateAsset } from "@/constants/api";
-
-import { AssignmentSection } from "@/components/asset-list/form-sections/AssignmentSection";
-import { BasicInfoSection } from "@/components/asset-list/form-sections/BasicInfoSection";
-import { WarrantySection } from "@/components/asset-list/form-sections/WarrantySection";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function EditAssetScreen() {
   const { id } = useLocalSearchParams();
@@ -54,9 +54,10 @@ export default function EditAssetScreen() {
       const status = data.currentStatus || data.status || "Active";
       setOriginalStatus(status);
 
-      const primaryId = (data as any).assetId ?? data.id ?? data.serialNumber;
+      const primaryId = data.assetId ?? data.id ?? data.serialNumber;
       setBackendAssetId(primaryId);
 
+      // Hydrate form values
       updateField("serialNumber", data.serialNumber || "");
       updateField("model", data.modelName || data.model || "");
       updateField("manufacturer", data.manufacturer || "");
@@ -88,14 +89,14 @@ export default function EditAssetScreen() {
 
     if (updatedSerial && updatedSerial !== assetIdentifier) {
       router.replace({
-        pathname: "/asset/[id]" as any,
+        pathname: "/asset/[id]",
         params: { id: targetSerial },
       });
     } else if (router.canGoBack()) {
       router.back();
     } else {
       router.replace({
-        pathname: "/asset/[id]" as any,
+        pathname: "/asset/[id]",
         params: { id: targetSerial },
       });
     }
@@ -110,8 +111,10 @@ export default function EditAssetScreen() {
     try {
       setSubmitting(true);
 
-      const cleanDate = (date?: string) => {
-        if (!date || date.trim() === "" || date === "yyyy-mm-dd") return null;
+      const cleanDate = (date?: string | null): string | null => {
+        if (!date || date.trim() === "" || date.toLowerCase() === "yyyy-mm-dd") {
+          return null;
+        }
         return date.trim();
       };
 
@@ -120,18 +123,20 @@ export default function EditAssetScreen() {
       const statusToSend =
         originalStatus === "Stolen"
           ? undefined
-          : ((form.status as any) || "Active");
+          : ((form.status as AssetStatus) || "Active");
 
-      await updateAsset(backendAssetId, {
+      const payload: AssetPayload = {
         serialNumber: finalSerial,
         modelName: form.model.trim(),
         manufacturer: form.manufacturer?.trim() || "Unknown",
         location: form.location?.trim() || "",
-        assignedUserId: Number((form as any).assignedUserId) || 0,
+        assignedUserId: Number(form.assignedUserId) || 0,
         purchaseDate: cleanDate(form.purchaseDate),
         warrantyExpiry: cleanDate(form.warrantyDate),
         currentStatus: statusToSend,
-      });
+      };
+
+      await updateAsset(backendAssetId, payload);
 
       handleExit(finalSerial);
     } catch (err: any) {
@@ -152,32 +157,36 @@ export default function EditAssetScreen() {
 
   if (!backendAssetId) {
     return (
-      <View style={[styles.center, { backgroundColor: theme.colors.background }]}>
+      <SafeAreaView
+        edges={["top"]}
+        style={[styles.center, { backgroundColor: theme.colors.background }]}
+      >
         <IconButton icon="alert-circle" size={48} iconColor={theme.colors.error} />
         <Text variant="headlineSmall" style={{ color: theme.colors.onBackground }}>
           Asset Not Found
         </Text>
         <Button
           mode="contained"
-          onPress={() => router.navigate("/(tabs)" as any)}
+          onPress={() => router.replace("/(tabs)")}
           style={{ marginTop: 20 }}
         >
           Go Back to List
         </Button>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ flex: 1 }}
+    <SafeAreaView
+      edges={["top"]}
+      style={[
+        styles.mainContainer,
+        { backgroundColor: theme.colors.background },
+      ]}
     >
-      <View
-        style={[
-          styles.mainContainer,
-          { backgroundColor: theme.colors.background },
-        ]}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1 }}
       >
         <View style={styles.subHeader}>
           <IconButton icon="arrow-left" size={24} onPress={() => handleExit()} />
@@ -185,7 +194,12 @@ export default function EditAssetScreen() {
             <Text variant="headlineSmall" style={styles.title}>
               Edit Asset
             </Text>
-            <Text variant="bodySmall">Update asset information</Text>
+            <Text
+              variant="bodySmall"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
+              Update asset information
+            </Text>
           </View>
         </View>
 
@@ -232,8 +246,8 @@ export default function EditAssetScreen() {
             </Button>
           </View>
         </ScrollView>
-      </View>
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 

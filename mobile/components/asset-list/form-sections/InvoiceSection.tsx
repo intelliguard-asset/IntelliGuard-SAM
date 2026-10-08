@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import {
   Button,
@@ -12,17 +12,29 @@ import {
 
 interface InvoiceSectionProps {
   image: string | null;
-  pickImage: (useCamera: boolean) => void;
+  pickImage: (useCamera: boolean) => void | Promise<void>;
   removeImage: () => void;
 }
 
+/**
+ * Section for uploading physical or digital invoice receipts.
+ * Supports image capture via camera or device gallery to feed backend OCR parsing.
+ */
 export const InvoiceSection = ({
   image,
   pickImage,
   removeImage,
 }: InvoiceSectionProps) => {
-  const [menuVisible, setMenuVisible] = useState(false);
+  const [isUploadMenuVisible, setIsUploadMenuVisible] = useState(false);
   const theme = useTheme();
+
+  /**
+   * Closes the source selector menu and triggers the chosen image picker method.
+   */
+  const handleSelectSource = (useCamera: boolean) => {
+    setIsUploadMenuVisible(false);
+    pickImage(useCamera);
+  };
 
   return (
     <Card
@@ -36,6 +48,7 @@ export const InvoiceSection = ({
       elevation={2}
     >
       <Card.Content>
+        {/* Header and Upload Source Selector */}
         <View style={styles.aiContent}>
           <IconButton
             icon="file-document-outline"
@@ -57,58 +70,97 @@ export const InvoiceSection = ({
               OCR parsing will auto-fill details.
             </Text>
           </View>
-          <Menu
-            visible={menuVisible}
-            onDismiss={() => setMenuVisible(false)}
-            anchor={
-              <Button mode="outlined" onPress={() => setMenuVisible(true)}>
-                Upload
-              </Button>
-            }
-          >
-            <Menu.Item
-              onPress={() => {
-                pickImage(false);
-                setMenuVisible(false);
-              }}
-              title="Gallery"
-              leadingIcon="image"
-            />
-            <Menu.Item
-              onPress={() => {
-                pickImage(true);
-                setMenuVisible(false);
-              }}
-              title="Camera"
-              leadingIcon="camera"
-            />
-          </Menu>
+
+          <UploadSourceMenu
+            visible={isUploadMenuVisible}
+            onOpen={() => setIsUploadMenuVisible(true)}
+            onClose={() => setIsUploadMenuVisible(false)}
+            onSelectSource={handleSelectSource}
+          />
         </View>
 
+        {/* Selected Image Preview with Removal Action */}
         {image && (
-          <View style={styles.previewContainer}>
-            <Divider style={styles.divider} />
-            <Image
-              source={{ uri: image }}
-              style={[
-                styles.previewImage,
-                { backgroundColor: theme.colors.surfaceVariant },
-              ]}
-            />
-            <Button
-              compact
-              onPress={removeImage}
-              textColor={theme.colors.error}
-              style={styles.removeButton}
-            >
-              Remove Image
-            </Button>
-          </View>
+          <InvoiceImagePreview imageUri={image} onRemove={removeImage} />
         )}
       </Card.Content>
     </Card>
   );
 };
+
+/**
+ * Anchor menu for choosing between Camera capture and Photo Gallery selection.
+ */
+function UploadSourceMenu({
+  visible,
+  onOpen,
+  onClose,
+  onSelectSource,
+}: {
+  visible: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  onSelectSource: (useCamera: boolean) => void;
+}) {
+  return (
+    <Menu
+      visible={visible}
+      onDismiss={onClose}
+      anchor={
+        <Button mode="outlined" onPress={onOpen} icon="upload">
+          Upload
+        </Button>
+      }
+    >
+      <Menu.Item
+        onPress={() => onSelectSource(false)}
+        title="Gallery"
+        leadingIcon="image"
+      />
+      <Menu.Item
+        onPress={() => onSelectSource(true)}
+        title="Camera"
+        leadingIcon="camera"
+      />
+    </Menu>
+  );
+}
+
+/**
+ * Displays the selected invoice document thumbnail with a removal button.
+ */
+function InvoiceImagePreview({
+  imageUri,
+  onRemove,
+}: {
+  imageUri: string;
+  onRemove: () => void;
+}) {
+  const theme = useTheme();
+
+  return (
+    <View style={styles.previewContainer}>
+      <Divider style={styles.divider} />
+      <Image
+        source={{ uri: imageUri }}
+        accessibilityLabel="Uploaded invoice preview"
+        style={[
+          styles.previewImage,
+          { backgroundColor: theme.colors.surfaceVariant },
+        ]}
+      />
+      <Button
+        compact
+        icon="delete-outline"
+        onPress={onRemove}
+        textColor={theme.colors.error}
+        style={styles.removeButton}
+      >
+        Remove Image
+      </Button>
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   aiCard: {
@@ -147,6 +199,6 @@ const styles = StyleSheet.create({
     resizeMode: "contain",
   },
   removeButton: {
-    marginTop: 6,
+    marginTop: 8,
   },
 });

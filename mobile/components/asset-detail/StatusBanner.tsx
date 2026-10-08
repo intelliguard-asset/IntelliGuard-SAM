@@ -1,3 +1,4 @@
+import React from "react";
 import { StyleSheet, View } from "react-native";
 import {
   Button,
@@ -12,39 +13,83 @@ interface StatusBannerProps {
   onStatusChange: () => void;
 }
 
+interface BannerThemeConfig {
+  backgroundColor: string;
+  borderColor: string;
+  iconName: string;
+  iconColor: string;
+  labelColor: string;
+  buttonColor: string;
+  buttonText: string;
+  buttonIcon: string;
+  statusLabel: string;
+}
+
+/**
+ * Returns color palettes, icons, and button actions corresponding to the asset status.
+ */
+function getStatusThemeConfig(
+  isStatusActive: boolean,
+  isDark: boolean
+): BannerThemeConfig {
+  if (isStatusActive) {
+    return {
+      backgroundColor: isDark ? "rgba(34, 197, 94, 0.16)" : "#dcfce7",
+      borderColor: isDark ? "rgba(34, 197, 94, 0.3)" : "#86efac",
+      iconName: "shield-check",
+      iconColor: "#22c55e",
+      labelColor: isDark ? "#86efac" : "#15803d",
+      buttonColor: "#dc2626",
+      buttonText: "Report Stolen",
+      buttonIcon: "shield-alert",
+      statusLabel: "Active",
+    };
+  }
+
+  return {
+    backgroundColor: isDark ? "rgba(239, 68, 68, 0.16)" : "#fee2e2",
+    borderColor: isDark ? "rgba(239, 68, 68, 0.3)" : "#fca5a5",
+    iconName: "alert-octagon",
+    iconColor: "#ef4444",
+    labelColor: isDark ? "#fca5a5" : "#b91c1c",
+    buttonColor: "#16a34a",
+    buttonText: "Mark Active",
+    buttonIcon: "shield-check",
+    statusLabel: "Stolen",
+  };
+}
+
+/**
+ * Prominent status alert banner indicating whether a device is currently
+ * active or reported stolen, with a direct action toggle button.
+ */
 export const StatusBanner = ({ status, onStatusChange }: StatusBannerProps) => {
   const theme = useTheme();
 
-  const isStatusActive = status === "Active";
-
-  const backgroundColor = isStatusActive
-    ? theme.dark
-      ? "rgba(34, 197, 94, 0.16)"
-      : "#e8f5e9"
-    : theme.dark
-      ? "rgba(239, 68, 68, 0.16)"
-      : "#ffebee";
-
-  const iconColor = isStatusActive ? "#22c55e" : "#ef4444";
-  const labelColor = isStatusActive
-    ? theme.dark
-      ? "#86efac"
-      : "#15803d"
-    : theme.dark
-      ? "#fca5a5"
-      : "#b91c1c";
+  const isStatusActive = (status || "").trim().toLowerCase() === "active";
+  const config = getStatusThemeConfig(isStatusActive, theme.dark);
 
   return (
-    <Surface style={[styles.statusBanner, { backgroundColor }]} elevation={0}>
+    <Surface
+      style={[
+        styles.statusBanner,
+        {
+          backgroundColor: config.backgroundColor,
+          borderColor: config.borderColor,
+        },
+      ]}
+      elevation={0}
+    >
+      {/* Status Icon & Label Description */}
       <View style={styles.statusLeft}>
         <IconButton
-          icon={isStatusActive ? "shield-check" : "alert-circle"}
-          iconColor={iconColor}
+          icon={config.iconName}
+          iconColor={config.iconColor}
           size={32}
           style={styles.icon}
         />
         <View style={styles.textContainer}>
-          <Text variant="labelMedium" style={{ color: labelColor }}>
+          <Text variant="labelMedium" style={{ color: config.labelColor }}>
             Current Status
           </Text>
           <Text
@@ -52,20 +97,22 @@ export const StatusBanner = ({ status, onStatusChange }: StatusBannerProps) => {
             style={[styles.statusText, { color: theme.colors.onSurface }]}
             numberOfLines={1}
           >
-            {status}
+            {config.statusLabel}
           </Text>
         </View>
       </View>
 
+      {/* Immediate Status Transition Button */}
       <Button
         mode="contained"
-        buttonColor={isStatusActive ? "#dc2626" : "#16a34a"}
+        buttonColor={config.buttonColor}
         textColor="#ffffff"
+        icon={config.buttonIcon}
         compact
         labelStyle={styles.buttonLabel}
         onPress={onStatusChange}
       >
-        {isStatusActive ? "Report Stolen" : "Mark Active"}
+        {config.buttonText}
       </Button>
     </Surface>
   );
@@ -78,6 +125,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     padding: 14,
     borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 20,
     gap: 8,
   },
@@ -99,6 +147,6 @@ const styles = StyleSheet.create({
   buttonLabel: {
     fontSize: 12,
     fontWeight: "bold",
-    marginHorizontal: 8,
+    marginHorizontal: 4,
   },
 });
