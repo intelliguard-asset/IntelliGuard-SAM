@@ -2,6 +2,7 @@
 import os
 import re
 import shutil
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Optional
 
@@ -120,7 +121,6 @@ def preprocess_image(pil_image):
 
 def run_ocr_variants(pil_image):
     processed = preprocess_image(pil_image)
-
     texts = []
 
     text_psm3 = pytesseract.image_to_string(
@@ -212,7 +212,7 @@ def extract_vendor_name(lines):
             for pattern in excluded_patterns
         )
 
-    # Priority 1: Explicit seller/vendor labels.
+    # Prefer explicit seller/vendor labels over layout-based guessing.
     for index, line in enumerate(cleaned_lines):
         match = re.match(
             r"^(?:seller|vendor|merchant|supplier)\s*:\s*(.*)$",
@@ -234,7 +234,7 @@ def extract_vendor_name(lines):
             if is_valid_vendor(next_line):
                 return next_line.strip("[]")
 
-    # Priority 2: Explicit company-name labels.
+    # Some layouts label the seller as "Company Name".
     for index, line in enumerate(cleaned_lines):
         match = re.match(
             r"^company\s+name\s*:\s*(.*)$",
@@ -256,10 +256,8 @@ def extract_vendor_name(lines):
             if is_valid_vendor(next_line):
                 return next_line.strip("[]")
 
-    # Priority 3: Handle business names split across lines.
-    # Example:
-    # LICERIA
-    # & CO.
+    # Company names sometimes wrap onto a separate "& CO." line.
+    # Keep the preceding name rather than returning only the suffix.
     for index, line in enumerate(cleaned_lines[:20]):
         if index == 0 or not re.fullmatch(
             r"&\s*co\.?",
@@ -280,7 +278,7 @@ def extract_vendor_name(lines):
         ):
             return f"{previous_line} {line}"
 
-    # Priority 4: Recognizable business-name patterns.
+    # Recognizable business-name patterns.
     business_suffix = re.compile(
         r"(?:\b(?:inc|ltd|llc|corp|corporation|technologies|"
         r"solutions|enterprises)\b|&\s*co\b\.?)",
@@ -291,7 +289,7 @@ def extract_vendor_name(lines):
         if is_valid_vendor(line) and business_suffix.search(line):
             return line.strip("[]")
 
-    # Priority 5: Preserve sample template company placeholders.
+    # Preserve the existing sample template's placeholder.
     for line in cleaned_lines[:20]:
         if re.fullmatch(
             r"\[?your company name\]?",
@@ -300,7 +298,7 @@ def extract_vendor_name(lines):
         ):
             return line.strip("[]")
 
-        # OCR may merge text from multiple columns.
+        # Text from columns may merge together during OCR.
         if re.search(
             r"\byour company name\b",
             line,
@@ -371,43 +369,91 @@ def extract_invoice_date(text):
     return None
 
 
+def normalize_amount(value):
+    """Return a recognized dollar amount as a two-decimal string."""
+    cleaned = re.sub(r"\s+", "", value).replace(",", "")
+
+    try:
+        return f"{Decimal(cleaned):.2f}"
+    except InvalidOperation:
+        return None
+
+
 def extract_money_after_label(text, label):
-    pattern = (
-        rf"{label}\s*[:\\-]?\s*[#$]?\s*"
-        rf"(\d+(?:[.,]\d{{2}})?)"
+    """Find money beside a specific label or on its immediate next line.
+
+    Avoid spanning unrelated labels and avoid matching 'Total' inside
+    'Sub-total'. Handle thousands separators and OCR-spaced decimals.
+    """
+    label_regex = re.compile(
+        rf"(?<![\w-]){re.escape(label)}(?![\w-])",
+        re.IGNORECASE,
     )
 
-    match = re.search(
-        pattern,
-        text,
-        re.IGNORECASE | re.DOTALL,
+    amount = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\s*\.\s*\d{2})?"
+
+    same_line = re.compile(
+        rf"^\s*[:\-]?\s*(?:CAD\s*)?[#$]?\s*({amount})(?![\d,.])",
+        re.IGNORECASE,
     )
 
-    if match:
-        return match.group(1).replace(",", "")
+    next_line = re.compile(
+        rf"^\s*(?:CAD\s*)?[#$]?\s*({amount})\s*$",
+        re.IGNORECASE,
+    )
+
+    lines = text.splitlines()
+
+    for index, line in enumerate(lines):
+        match = label_regex.search(line)
+
+        if not match:
+            continue
+
+        remaining = line[match.end():]
+        value_match = same_line.match(remaining)
+
+        if value_match:
+            return normalize_amount(value_match.group(1))
+
+        # Some Tesseract modes split two-column receipts into
+        # separate label and value lines.
+        if remaining.strip(" \t:-"):
+            continue
+
+        # Only accept the next nonempty line if it consists
+        # entirely of a monetary amount.
+        for candidate in lines[index + 1:]:
+            if not candidate.strip():
+                continue
+
+            value_match = next_line.fullmatch(candidate.strip())
+
+            if value_match:
+                return normalize_amount(value_match.group(1))
+
+            break
 
     return None
 
 
 def extract_total_amount(text):
-    for label in [
+    # Search more specific labels first.
+    # "Balance" also supports receipts without "Balance Due".
+    for label in (
         "GRAND TOTAL",
-        "Amount Due",
         "Total Amount Due",
+        "Amount Due",
         "Balance Due",
-    ]:
-        value = extract_money_after_label(
-            text,
-            label,
-        )
+        "Balance",
+        "Total",
+    ):
+        value = extract_money_after_label(text, label)
 
-        if value:
+        if value is not None:
             return value
 
-    return extract_money_after_label(
-        text,
-        "Total",
-    )
+    return None
 
 
 def extract_fields(text):
