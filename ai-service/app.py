@@ -1,6 +1,8 @@
+
 import os
 import re
 import shutil
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Optional
 
@@ -69,12 +71,10 @@ HTML_PAGE = """
 </head>
 <body>
     <h1>IntelliGuard OCR Invoice Tester</h1>
-
     <p>
         Upload an invoice image to test the OCR service.
         The response will be returned as JSON.
     </p>
-
     <form action="/ocr" method="post" enctype="multipart/form-data">
         <input type="file" name="image" accept="image/*" required>
         <button type="submit">Upload and Scan</button>
@@ -117,6 +117,141 @@ def preprocess_image(pil_image):
     )[1]
 
     return thresh
+
+
+def estimate_skew_angle(pil_image):
+    """
+    Estimate small document rotations using dominant text-line angles.
+
+    Returns 0.0 when there is not enough consistent evidence to rotate.
+    The supported correction range is 1 to 12 degrees in either direction.
+    """
+    rgb = np.asarray(pil_image.convert("RGB"))
+    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+
+    # Normalize detection dimensions.
+    scale = 1000.0 / gray.shape[1]
+
+    resized = cv2.resize(
+        gray,
+        None,
+        fx=scale,
+        fy=scale,
+        interpolation=(
+            cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC
+        ),
+    )
+
+    blurred = cv2.GaussianBlur(resized, (3, 3), 0)
+
+    binary = cv2.adaptiveThreshold(
+        blurred,
+        255,
+        cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+        cv2.THRESH_BINARY_INV,
+        35,
+        15,
+    )
+
+    # Join nearby characters into longer text-line shapes.
+    kernel = cv2.getStructuringElement(
+        cv2.MORPH_RECT,
+        (22, 2),
+    )
+
+    joined = cv2.morphologyEx(
+        binary,
+        cv2.MORPH_CLOSE,
+        kernel,
+    )
+
+    edges = cv2.Canny(joined, 50, 150)
+
+    lines = cv2.HoughLinesP(
+        edges,
+        rho=1,
+        theta=np.pi / 1800,
+        threshold=50,
+        minLineLength=55,
+        maxLineGap=12,
+    )
+
+    if lines is None:
+        return 0.0
+
+    angles = []
+    lengths = []
+
+    # Normalize OpenCV's output to one row per line segment.
+    # Each segment contains x1, y1, x2, and y2.
+    line_segments = np.asarray(lines).reshape(-1, 4)
+
+    for x1, y1, x2, y2 in line_segments:
+        angle = np.degrees(
+            np.arctan2(y2 - y1, x2 - x1)
+        )
+
+        if -15 < angle < 15:
+            angles.append(angle)
+            lengths.append(
+                np.hypot(x2 - x1, y2 - y1)
+            )
+
+    if len(angles) < 5:
+        return 0.0
+
+    angles = np.asarray(angles)
+    lengths = np.asarray(lengths)
+
+    boundaries = np.linspace(-15, 15, 121)
+
+    votes, _ = np.histogram(
+        angles,
+        bins=boundaries,
+        weights=lengths,
+    )
+
+    peak = int(np.argmax(votes))
+
+    peak_angle = (
+        boundaries[peak] + boundaries[peak + 1]
+    ) / 2
+
+    cluster = np.abs(angles - peak_angle) <= 1
+
+    # Avoid uncertain corrections on low-feature documents.
+    support = lengths[cluster].sum() / lengths.sum()
+
+    if support < 0.25:
+        return 0.0
+
+    angle = float(
+        np.average(
+            angles[cluster],
+            weights=lengths[cluster],
+        )
+    )
+
+    if not 1.0 <= abs(angle) <= 12.0:
+        return 0.0
+
+    return angle
+
+
+def deskew_image(pil_image):
+    """Correct a small rotation when there is enough evidence."""
+
+    angle = estimate_skew_angle(pil_image)
+
+    if not angle:
+        return pil_image
+
+    return pil_image.rotate(
+        angle,
+        resample=Image.Resampling.BICUBIC,
+        expand=True,
+        fillcolor=(255, 255, 255),
+    )
 
 
 def run_ocr_variants(pil_image):
@@ -180,100 +315,137 @@ def score_text(text):
 
 
 def extract_vendor_name(lines):
-    for i, line in enumerate(lines):
-        if line.lower().startswith("seller:"):
-            if i + 1 < len(lines):
-                next_line = lines[i + 1].strip()
+    """Identify a seller while avoiding document headings and customer details."""
 
-                if next_line:
-                    return next_line
-
-    for line in lines:
-        cleaned = line.strip()
-        lower = cleaned.lower()
-
-        if lower.startswith("bill to "):
-            candidate = cleaned[8:].strip()
-
-            if candidate:
-                return candidate
-
-    for line in lines:
-        if "company name" in line.lower():
-            cleaned = line.strip()
-            cleaned = re.sub(
-                r"(?i)^bill to\s+",
-                "",
-                cleaned,
-            ).strip()
-
-            if cleaned:
-                return cleaned
-
-    for i in range(len(lines) - 1):
-        line1 = lines[i].strip()
-        line2 = lines[i + 1].strip()
-
-        if (
-            re.fullmatch(
-                r"[A-Za-z][A-Za-z\s]{2,}",
-                line1,
-            )
-            and "&" in line2
-        ):
-            return f"{line1} {line2}"
-
-    for line in lines:
-        cleaned = line.strip()
-
-        if "& CO" in cleaned.upper():
-            return cleaned
-
-    ignore_words = [
-        "bill to",
-        "invoice",
-        "invoice no",
-        "invoice number",
-        "date",
-        "due date",
-        "client name",
-        "company address",
-        "phone number",
-        "email",
-        "email/ website",
-        "payment method",
-        "description",
-        "subtotal",
-        "sub total",
-        "tax",
-        "grand total",
+    cleaned_lines = [
+        line.strip()
+        for line in lines
+        if line.strip()
     ]
 
-    for line in lines[:15]:
-        cleaned = line.strip()
+    excluded_patterns = [
+        r"^(?:cash\s+receipt|receipt|cash\s+bill|invoice)$",
+        r"^(?:thank\s+you|thank\s+you\s+for.*)$",
+        r"^(?:bill\s+to|ship\s+to|buyer|customer|client)\b",
+        r"^(?:date|due\s+date|invoice\s+date|invoice\s+no|invoice\s+number)\b",
+        r"^(?:address|tel|telephone|phone|email|website)\b",
+        r"^(?:subtotal|sub[\s-]*total|grand\s+total|total|balance|amount\s+due)\b",
+        r"^(?:tax|sales\s+tax|payment|payment\s+method)\b",
+        r"^(?:description|quantity|unit\s+price|price)\b",
+        r"^(?:item|qty|thank you|terms?\s*(?:and|&)\s*conditions?)\b",
+    ]
 
-        if not cleaned:
+    def is_valid_vendor(candidate):
+        candidate = candidate.strip().strip("[]").strip()
+
+        if len(candidate) < 3:
+            return False
+
+        if not any(char.isalpha() for char in candidate):
+            return False
+
+        if "@" in candidate or "http" in candidate.lower():
+            return False
+
+        if re.search(r"\d{3,}", candidate):
+            return False
+
+        return not any(
+            re.search(pattern, candidate, re.IGNORECASE)
+            for pattern in excluded_patterns
+        )
+
+    # Priority 1: Explicit seller or vendor labels.
+    for index, line in enumerate(cleaned_lines):
+        match = re.match(
+            r"^(?:seller|vendor|merchant|supplier)\s*:\s*(.*)$",
+            line,
+            re.IGNORECASE,
+        )
+
+        if not match:
             continue
 
-        if len(cleaned) < 3:
+        inline = match.group(1).strip()
+
+        if inline and is_valid_vendor(inline):
+            return inline.strip("[]")
+
+        if index + 1 < len(cleaned_lines):
+            next_line = cleaned_lines[index + 1]
+
+            if is_valid_vendor(next_line):
+                return next_line.strip("[]")
+
+    # Priority 2: Company-name labels.
+    for index, line in enumerate(cleaned_lines):
+        match = re.match(
+            r"^company\s+name\s*:\s*(.*)$",
+            line,
+            re.IGNORECASE,
+        )
+
+        if not match:
             continue
 
-        if cleaned.isdigit():
-            continue
+        inline = match.group(1).strip()
 
-        if "@" in cleaned:
-            continue
+        if inline and is_valid_vendor(inline):
+            return inline.strip("[]")
 
-        if any(
-            word in cleaned.lower()
-            for word in ignore_words
+        if index + 1 < len(cleaned_lines):
+            next_line = cleaned_lines[index + 1]
+
+            if is_valid_vendor(next_line):
+                return next_line.strip("[]")
+
+    # Priority 3: Company names split across lines.
+    for index, line in enumerate(cleaned_lines[:20]):
+        if index == 0 or not re.fullmatch(
+            r"&\s*co\.?",
+            line,
+            re.IGNORECASE,
         ):
             continue
 
-        if re.search(r"\d{3,}", cleaned):
-            continue
+        previous_line = cleaned_lines[index - 1]
 
-        return cleaned
+        if (
+            is_valid_vendor(previous_line)
+            and len(previous_line.split()) <= 5
+            and re.fullmatch(
+                r"[A-Za-z][A-Za-z\s.'-]*",
+                previous_line,
+            )
+        ):
+            return f"{previous_line} {line}"
+
+    # Priority 4: Recognizable business names.
+    business_suffix = re.compile(
+        r"(?:\b(?:inc|ltd|llc|corp|corporation|technologies|"
+        r"solutions|enterprises)\b|&\s*co\b\.?)",
+        re.IGNORECASE,
+    )
+
+    for line in cleaned_lines[:20]:
+        if is_valid_vendor(line) and business_suffix.search(line):
+            return line.strip("[]")
+
+    # Priority 5: Existing template invoice placeholders.
+    for line in cleaned_lines[:20]:
+        if re.fullmatch(
+            r"\[?your company name\]?",
+            line,
+            re.IGNORECASE,
+        ):
+            return line.strip("[]")
+
+        if re.search(
+            r"\byour company name\b",
+            line,
+            re.IGNORECASE,
+        ):
+            return "Your Company Name"
 
     return None
 
@@ -337,43 +509,90 @@ def extract_invoice_date(text):
     return None
 
 
+def normalize_amount(value):
+    """Return monetary values as strings with two decimal places."""
+
+    cleaned = re.sub(
+        r"\s+",
+        "",
+        value,
+    ).replace(",", "")
+
+    try:
+        return f"{Decimal(cleaned):.2f}"
+    except InvalidOperation:
+        return None
+
+
 def extract_money_after_label(text, label):
-    pattern = (
-        rf"{label}\s*[:\-]?\s*[#$]?\s*"
-        rf"(\d+(?:[.,]\d{{2}})?)"
+    """Extract money from the current line or the immediate next line."""
+
+    label_regex = re.compile(
+        rf"(?<![\w-]){re.escape(label)}(?![\w-])",
+        re.IGNORECASE,
     )
 
-    match = re.search(
-        pattern,
-        text,
-        re.IGNORECASE | re.DOTALL,
+    amount = (
+        r"(?:\d{1,3}(?:,\d{3})+|\d+)"
+        r"(?:\s*\.\s*\d{2})?"
     )
 
-    if match:
-        return match.group(1).replace(",", "")
+    same_line = re.compile(
+        rf"^\s*[:\-]?\s*(?:CAD\s*)?[#$]?\s*({amount})(?![\d,.])",
+        re.IGNORECASE,
+    )
+
+    next_line = re.compile(
+        rf"^\s*(?:CAD\s*)?[#$]?\s*({amount})\s*$",
+        re.IGNORECASE,
+    )
+
+    lines = text.splitlines()
+
+    for index, line in enumerate(lines):
+        match = label_regex.search(line)
+
+        if not match:
+            continue
+
+        remaining = line[match.end():]
+        value_match = same_line.match(remaining)
+
+        if value_match:
+            return normalize_amount(value_match.group(1))
+
+        if remaining.strip(" \t:-"):
+            continue
+
+        for candidate in lines[index + 1:]:
+            if not candidate.strip():
+                continue
+
+            value_match = next_line.fullmatch(candidate.strip())
+
+            if value_match:
+                return normalize_amount(value_match.group(1))
+
+            break
 
     return None
 
 
 def extract_total_amount(text):
-    for label in [
+    for label in (
         "GRAND TOTAL",
-        "Amount Due",
         "Total Amount Due",
+        "Amount Due",
         "Balance Due",
-    ]:
-        value = extract_money_after_label(
-            text,
-            label,
-        )
+        "Balance",
+        "Total",
+    ):
+        value = extract_money_after_label(text, label)
 
-        if value:
+        if value is not None:
             return value
 
-    return extract_money_after_label(
-        text,
-        "Total",
-    )
+    return None
 
 
 def extract_fields(text):
@@ -399,8 +618,11 @@ def process_uploaded_image(image_file):
         image_file
     ).convert("RGB")
 
+    # Correct small rotations before Tesseract OCR.
+    corrected_image = deskew_image(pil_image)
+
     ocr_texts = run_ocr_variants(
-        pil_image
+        corrected_image
     )
 
     best_raw_text = max(
