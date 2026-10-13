@@ -111,6 +111,21 @@ Authorization: Bearer <token>
 
 ###
 
+### Scan an invoice image
+# Requires ai-service on http://127.0.0.1:5001
+POST {{IntelliGuard.API_HostAddress}}/api/invoices/ocr
+Authorization: Bearer <token>
+Content-Type: multipart/form-data; boundary=----InvoiceBoundary
+
+------InvoiceBoundary
+Content-Disposition: form-data; name="image"; filename="sample1.png"
+Content-Type: image/png
+
+< ../../ai-service/sample-invoices/sample1.png
+------InvoiceBoundary--
+
+###
+
 ### Create invoice from OCR
 POST {{IntelliGuard.API_HostAddress}}/api/invoices
 Authorization: Bearer <token>

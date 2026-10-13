@@ -1,7 +1,11 @@
+using System.Net;
+using System.Net.Http.Headers;
 using System.Security.Claims;
+using System.Text.Json;
 using IntelliGuard.API.Data;
 using IntelliGuard.API.Extensions;
 using IntelliGuard.API.Models;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
 namespace IntelliGuard.API.Endpoints;
@@ -86,6 +90,17 @@ public static class InvoiceEndpoints
         })
         .WithName("CreateInvoice");
 
+        group.MapPost("/ocr", ScanInvoice)
+            .WithName("ScanInvoice")
+            .WithSummary("Scan an invoice image")
+            .WithDescription("Forwards the image to the OCR service and returns the vendor, date, and total. Does not store an invoice.")
+            .Produces<OcrResponse>(StatusCodes.Status200OK)
+            .Produces<ApiMessage>(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status401Unauthorized)
+            .Produces<ApiMessage>(StatusCodes.Status502BadGateway)
+            .Produces<ApiMessage>(StatusCodes.Status503ServiceUnavailable)
+            .DisableAntiforgery();
+
         group.MapPut("/{id}/verify", async (int id, ApplicationDbContext db, ClaimsPrincipal user) =>
         {
             var invoice = await db.Invoices.FindAsync(id);
@@ -130,6 +145,73 @@ public static class InvoiceEndpoints
         .WithName("DeleteInvoice")
         .RequireAuthorization("Admin");
     }
+
+    const int MaxInvoiceBytes = 10 * 1024 * 1024;
+
+    static async Task<Results<Ok<OcrResponse>, BadRequest<ApiMessage>, JsonHttpResult<ApiMessage>>> ScanInvoice(
+        IFormFile? image,
+        IHttpClientFactory httpClientFactory,
+        CancellationToken cancellationToken)
+    {
+        if (image is null || image.Length == 0)
+            return TypedResults.BadRequest(new ApiMessage("Invoice image is required"));
+
+        if (image.Length > MaxInvoiceBytes)
+            return TypedResults.BadRequest(new ApiMessage("Invoice image must be 10 MB or smaller"));
+
+        if (!MediaTypeHeaderValue.TryParse(image.ContentType, out var mediaType) ||
+            mediaType.MediaType is null ||
+            !mediaType.MediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            return TypedResults.BadRequest(new ApiMessage("Uploaded file is not a valid image."));
+
+        try
+        {
+            using var buffer = new MemoryStream();
+            await image.CopyToAsync(buffer, cancellationToken);
+            buffer.Position = 0;
+
+            using var content = new MultipartFormDataContent();
+            var fileContent = new StreamContent(buffer);
+            fileContent.Headers.ContentType = mediaType;
+            var fileName = Path.GetFileName(image.FileName);
+            content.Add(fileContent, "image", string.IsNullOrWhiteSpace(fileName) ? "invoice" : fileName);
+
+            var client = httpClientFactory.CreateClient("OcrService");
+            using var response = await client.PostAsync("/ocr", content, cancellationToken);
+
+            if (response.StatusCode == HttpStatusCode.OK)
+            {
+                var parsed = await response.Content.ReadFromJsonAsync<OcrResponse>(cancellationToken);
+                if (parsed?.RawText is null)
+                    return OcrFailure(StatusCodes.Status502BadGateway, "OCR processing failed");
+
+                return TypedResults.Ok(parsed);
+            }
+
+            if (response.StatusCode == HttpStatusCode.BadRequest)
+                return TypedResults.BadRequest(new ApiMessage("Uploaded file is not a valid image."));
+
+            if (response.StatusCode == HttpStatusCode.ServiceUnavailable)
+                return OcrFailure(StatusCodes.Status503ServiceUnavailable, "OCR service unavailable");
+
+            return OcrFailure(StatusCodes.Status502BadGateway, "OCR processing failed");
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return OcrFailure(StatusCodes.Status503ServiceUnavailable, "OCR service unavailable");
+        }
+        catch (HttpRequestException)
+        {
+            return OcrFailure(StatusCodes.Status503ServiceUnavailable, "OCR service unavailable");
+        }
+        catch (JsonException)
+        {
+            return OcrFailure(StatusCodes.Status502BadGateway, "OCR processing failed");
+        }
+    }
+
+    static JsonHttpResult<ApiMessage> OcrFailure(int statusCode, string message) =>
+        TypedResults.Json(new ApiMessage(message), statusCode: statusCode);
 }
 
 public record CreateInvoiceRequest(
@@ -137,3 +219,13 @@ public record CreateInvoiceRequest(
     decimal? TotalAmount,
     string? ImageUrl
 );
+
+/// <summary>Fields read from an invoice image. Values are OCR text, including the date and amount.</summary>
+public sealed record OcrResponse(
+    string RawText,
+    string? VendorName,
+    string? InvoiceDate,
+    string? TotalAmount);
+
+/// <summary>Short error text. Clients read the message field.</summary>
+public sealed record ApiMessage(string Message);

@@ -54,6 +54,12 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new BlankNullableDateTimeConverter());
 });
 
+builder.Services.AddHttpClient("OcrService", client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["OcrService:BaseUrl"] ?? "http://127.0.0.1:5001");
+    client.Timeout = TimeSpan.FromSeconds(60); // tesseract runs 3 passes
+});
+
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -93,6 +99,8 @@ app.UseStatusCodePages(async statusContext =>
 using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    if (app.Environment.IsDevelopment())
+        await context.Database.MigrateAsync();
     await DbSeeder.SeedAsync(context);
 }
 
