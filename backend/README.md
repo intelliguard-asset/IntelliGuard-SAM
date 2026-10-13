@@ -24,11 +24,12 @@ docker run -d --name sam_postgres -p 5432:5432 \
   postgres:18
 ```
 
-### 2. Run migrations and start the API
+### 2. Start the API
+
+`dotnet run` uses Development and applies pending migrations before seed.
 
 ```bash
 cd IntelliGuard.API
-dotnet ef database update
 dotnet run
 ```
 
@@ -91,6 +92,7 @@ Login accepts a username or an email in the `username` field. A bad login return
 | `PUT` | `/api/assets/{id}/mark-stolen` | Mark stolen and queue Lock. A second call returns `200` and does not queue another Lock |
 | `GET` | `/api/invoices` | List invoices |
 | `GET` | `/api/invoices/{id}` | Get invoice |
+| `POST` | `/api/invoices/ocr` | Scan an invoice image. Requires ai-service on port 5001 |
 | `POST` | `/api/invoices` | Store OCR invoice payload |
 | `GET` | `/api/agents/{agentId}/commands` | Poll pending commands |
 | `POST` | `/api/agents/{agentId}/commands/{commandId}/complete` | Mark command executed |
@@ -146,6 +148,20 @@ Content-Type: application/json
 }
 ```
 
+### Scan an invoice image
+
+Start ai-service so it listens on `http://127.0.0.1:5001`. The phone talks only to this API.
+
+```
+POST http://localhost:5236/api/invoices/ocr
+Authorization: Bearer <token>
+Content-Type: multipart/form-data
+
+image: invoice.jpg
+```
+
+The response is `rawText`, `vendorName`, `invoiceDate`, and `totalAmount`. `totalAmount` is text, such as `"123.45"`. This call does not store an invoice.
+
 ### Create invoice (OCR)
 
 ```
@@ -173,9 +189,8 @@ On first run the database is seeded with:
 
 1. Pull the latest `dev` branch (merge to `main` only after tests pass)
 2. Start Docker and `sam_postgres`
-3. `dotnet ef database update` in `IntelliGuard.API`
-4. `dotnet run`
-5. `dotnet test` from `backend/`
+3. `dotnet run` in `IntelliGuard.API` (applies pending migrations, then seeds)
+4. `dotnet test` from `backend/`
 
 ### Mobile (Ricardo)
 
@@ -187,4 +202,4 @@ Login, then poll / complete / heartbeat with the token as before.
 
 ### AI/OCR (Daniel)
 
-Login, then `POST /api/invoices` with `enterpriseName`, `totalAmount`, and `imageUrl`.
+Run ai-service on port 5001. Login, then `POST /api/invoices/ocr` with a multipart field named `image`. Store the result with `POST /api/invoices` (`enterpriseName`, `totalAmount`, `imageUrl`).
