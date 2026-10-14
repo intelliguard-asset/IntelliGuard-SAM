@@ -35,3 +35,21 @@ export interface UserSummary {
   department?: string;
   location?: string;
 }
+
+// Invoice & OCR Types
+export interface OcrResponse {
+  rawText: string;
+  vendorName: string | null;
+  invoiceDate: string | null;
+  totalAmount: string | null;
+}
+
+export interface ApiMessage {
+  message: string;
+}
+
+export interface CreateInvoiceRequest {
+  enterpriseName?: string | null;
+  totalAmount?: number | null;
+  imageUrl?: string | null;
+}

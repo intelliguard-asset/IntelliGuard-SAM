@@ -1,0 +1,34 @@
+import { File } from "expo-file-system";
+import { ENV } from "@/config/env";
+import { getAuthToken, ApiError } from "./api.client";
+import { OcrResponse } from "../types/api";
+
+export async function scanInvoiceImage(imageUri: string): Promise<OcrResponse> {
+  const token = getAuthToken();
+  if (!token) {
+    throw new ApiError("No active session. Please log in.", 401);
+  }
+
+  const file = new File(imageUri);
+  const formData = new FormData();
+  formData.append("image", file as any);
+
+  const response = await fetch(`${ENV.API_BASE_URL}/invoices/ocr`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/json",
+    },
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => null);
+    throw new ApiError(
+      errorBody?.message || `Upload failed with status ${response.status}`,
+      response.status
+    );
+  }
+
+  return response.json();
+}

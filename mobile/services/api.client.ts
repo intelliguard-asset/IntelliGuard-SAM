@@ -37,6 +37,18 @@ function buildCacheBustedUrl(endpoint: string): string {
 }
 
 /**
+ * Checks whether the body is a FormData payload in React Native/Hermes.
+ */
+function checkIsFormData(body: BodyInit | null | undefined): boolean {
+  if (!body) return false;
+  return (
+    (typeof FormData !== "undefined" && body instanceof FormData) ||
+    Boolean((body as any)._parts) ||
+    typeof (body as any).getParts === "function"
+  );
+}
+
+/**
  * Assembles HTTP headers, resolving JSON vs FormData content types and auth headers.
  */
 function buildRequestHeaders(
@@ -44,11 +56,12 @@ function buildRequestHeaders(
   body: BodyInit | null | undefined,
   requiresAuth: boolean
 ): Record<string, string> {
-  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+  const isFormData = checkIsFormData(body);
 
   const headers: Record<string, string> = {
+    // DO NOT set Content-Type if FormData; React Native sets multipart boundary automatically
     ...(isFormData ? {} : { "Content-Type": "application/json" }),
-    ...(customHeaders as Record<string, string>),
+    ...((customHeaders as Record<string, string>) || {}),
   };
 
   if (requiresAuth) {
@@ -110,7 +123,9 @@ export async function apiFetch<T>(
       body,
       headers: requestHeaders,
     });
-  } catch (_err: unknown) {
+  } catch (err: unknown) {
+    // Logs the actual native error reason to Metro / VS Code console
+    console.error("DEBUG [apiFetch network failure]:", err);
     throw new ApiError(
       `Cannot connect to server at ${ENV.API_BASE_URL}. Check network connection.`,
       0

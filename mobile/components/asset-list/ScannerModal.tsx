@@ -44,16 +44,25 @@ export default function ScannerModal({
         requestPermission();
       }
     }
-  }, [visible, permission?.granted, permission?.canAskAgain, requestPermission]);
+  }, [
+    visible,
+    permission?.granted,
+    permission?.canAskAgain,
+    requestPermission,
+  ]);
 
   /**
    * Dispatches the scanned barcode value once and blocks duplicate reads.
    */
-  const handleBarcodeScanned = (result: BarcodeScanningResult) => {
-    if (isScanned || !result?.data) return;
+  function handleBarcodeScanned(result: BarcodeScanningResult) {
+    if (isScanned || !result?.data) {
+      return;
+    }
+
     setIsScanned(true);
+
     onScan({ data: result.data });
-  };
+  }
 
   /**
    * Toggles camera flashlight state.
@@ -191,7 +200,8 @@ function CameraPermissionFallback({
         Camera Access Required
       </Text>
       <Text variant="bodyMedium" style={styles.permissionText}>
-        IntelliGuard needs camera permission to scan barcodes and QR tags on assets.
+        IntelliGuard needs camera permission to scan barcodes and QR tags on
+        assets.
       </Text>
 
       {canAskAgain ? (
