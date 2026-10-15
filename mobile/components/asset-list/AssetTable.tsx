@@ -49,28 +49,59 @@ const TABLE_COLUMNS: TableColumnConfig[] = [
 /**
  * Resolves color palette tokens for asset status pills based on current theme.
  */
+
 function resolveStatusColors(
   status: string,
+
   isDark: boolean,
+
   fallbackBg: string,
-  fallbackText: string
+
+  fallbackText: string,
 ) {
-  const normalized = (status || "").toLowerCase();
+  let safeStatus = "";
+
+  if (status) {
+    safeStatus = status;
+  }
+
+  const normalized = safeStatus.toLowerCase();
 
   if (normalized === "stolen") {
-    return {
-      bg: isDark ? "rgba(220, 38, 38, 0.2)" : "#fee2e2",
-      text: isDark ? "#fca5a5" : "#b91c1c",
-    };
+    if (isDark) {
+      return {
+        bg: "rgba(220, 38, 38, 0.2)",
+
+        text: "#fca5a5",
+      };
+    } else {
+      return {
+        bg: "#fee2e2",
+
+        text: "#b91c1c",
+      };
+    }
   }
+
   if (normalized === "active") {
-    return {
-      bg: isDark ? "rgba(34, 197, 94, 0.2)" : "#dcfce7",
-      text: isDark ? "#86efac" : "#15803d",
-    };
+    if (isDark) {
+      return {
+        bg: "rgba(34, 197, 94, 0.2)",
+
+        text: "#86efac",
+      };
+    } else {
+      return {
+        bg: "#dcfce7",
+
+        text: "#15803d",
+      };
+    }
   }
+
   return {
     bg: fallbackBg,
+
     text: fallbackText,
   };
 }
@@ -115,7 +146,10 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
                   style={[
                     styles.cell,
                     styles.headerCell,
-                    { width: column.width, color: theme.colors.onSurfaceVariant },
+                    {
+                      width: column.width,
+                      color: theme.colors.onSurfaceVariant,
+                    },
                   ]}
                 >
                   {column.label}
@@ -226,14 +260,12 @@ function StatusBadge({ status }: { status: string }) {
     status,
     theme.dark,
     theme.colors.surfaceVariant,
-    theme.colors.onSurfaceVariant
+    theme.colors.onSurfaceVariant,
   );
 
   return (
     <View style={[styles.badge, { backgroundColor: colors.bg }]}>
-      <Text style={[styles.badgeText, { color: colors.text }]}>
-        {status}
-      </Text>
+      <Text style={[styles.badgeText, { color: colors.text }]}>{status}</Text>
     </View>
   );
 }

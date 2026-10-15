@@ -26,21 +26,34 @@ interface MetricCounts {
  * Aggregates asset counts in a single pass to avoid multiple array filter iterations.
  */
 function calculateDashboardMetrics(assets: BackendAsset[]): MetricCounts {
-  return assets.reduce<MetricCounts>(
-    (acc, asset) => {
-      acc.total += 1;
-      const status = (asset.currentStatus || asset.status || "").toLowerCase();
+  const counts: MetricCounts = {
+    total: 0,
+    active: 0,
+    stolen: 0,
+  };
 
-      if (status === "active") {
-        acc.active += 1;
-      } else if (status === "stolen") {
-        acc.stolen += 1;
-      }
+  for (let i = 0; i < assets.length; i++) {
+    const asset = assets[i];
 
-      return acc;
-    },
-    { total: 0, active: 0, stolen: 0 }
-  );
+    counts.total = counts.total + 1;
+
+    let statusText = "";
+    if (asset.currentStatus) {
+      statusText = asset.currentStatus;
+    } else if (asset.status) {
+      statusText = asset.status;
+    }
+
+    const status = statusText.toLowerCase();
+
+    if (status === "active") {
+      counts.active = counts.active + 1;
+    } else if (status === "stolen") {
+      counts.stolen = counts.stolen + 1;
+    }
+  }
+
+  return counts;
 }
 
 /**
@@ -99,9 +112,7 @@ export default function DashboardScreen() {
     } catch (err: unknown) {
       console.error("Dashboard failed to fetch stats:", err);
       const message =
-        err instanceof Error
-          ? err.message
-          : "Failed to load dashboard metrics";
+        err instanceof Error ? err.message : "Failed to load dashboard metrics";
       setErrorMessage(message);
     } finally {
       setLoading(false);
@@ -113,7 +124,7 @@ export default function DashboardScreen() {
   useFocusEffect(
     useCallback(() => {
       loadDashboardData();
-    }, [loadDashboardData])
+    }, [loadDashboardData]),
   );
 
   /**

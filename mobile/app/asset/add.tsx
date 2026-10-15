@@ -26,6 +26,8 @@ export default function AddAssetScreen() {
   const {
     form,
     image,
+    isScanning,
+    processImage,
     removeImage,
     updateField,
     isFormValid,
@@ -52,18 +54,28 @@ export default function AddAssetScreen() {
       setSubmitting(true);
 
       const sanitizeDate = (date?: string | null): string | null => {
-        if (!date || date.trim() === "" || date.toLowerCase() === "yyyy-mm-dd") {
+        if (!date) return null;
+        const trimmed = date.trim();
+        if (trimmed === "" || trimmed.toLowerCase() === "yyyy-mm-dd") {
           return null;
         }
-        return date.trim();
+
+        const parsed = new Date(trimmed);
+        if (isNaN(parsed.getTime())) {
+          return null;
+        }
+
+        return parsed.toISOString().split("T")[0];
       };
+
+      const assignedId = Number(form.assignedUserId);
 
       const payload: AssetPayload = {
         serialNumber: form.serialNumber.trim(),
         modelName: form.model.trim(),
         manufacturer: form.manufacturer?.trim() || "Unknown",
         location: form.location?.trim() || "Lab",
-        assignedUserId: Number(form.assignedUserId) || 0,
+        assignedUserId: assignedId > 0 ? assignedId : 0,
         purchaseDate: sanitizeDate(form.purchaseDate),
         warrantyExpiry: sanitizeDate(form.warrantyDate),
         currentStatus: (form.status as AssetStatus) || "Active",
@@ -124,6 +136,8 @@ export default function AddAssetScreen() {
             image={image}
             pickImage={pickImage}
             removeImage={removeImage}
+            isScanning={isScanning}
+            processImage={processImage}
           />
 
           <BasicInfoSection

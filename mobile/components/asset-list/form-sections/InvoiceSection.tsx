@@ -14,16 +14,20 @@ interface InvoiceSectionProps {
   image: string | null;
   pickImage: (useCamera: boolean) => void | Promise<void>;
   removeImage: () => void;
+  isScanning: boolean;
+  processImage: () => Promise<void>;
 }
 
 /**
  * Section for uploading physical or digital invoice receipts.
- * Supports image capture via camera or device gallery to feed backend OCR parsing.
+ * Supports image capture via camera or device gallery and triggers backend OCR parsing.
  */
 export const InvoiceSection = ({
   image,
   pickImage,
   removeImage,
+  isScanning,
+  processImage,
 }: InvoiceSectionProps) => {
   const [isUploadMenuVisible, setIsUploadMenuVisible] = useState(false);
   const theme = useTheme();
@@ -67,21 +71,29 @@ export const InvoiceSection = ({
               variant="bodySmall"
               style={{ color: theme.colors.onSurfaceVariant }}
             >
-              OCR parsing will auto-fill details.
+              {isScanning
+                ? "Scanning invoice with AI... please wait"
+                : "Attach an invoice image and process to auto-fill details."}
             </Text>
           </View>
 
           <UploadSourceMenu
             visible={isUploadMenuVisible}
+            disabled={isScanning}
             onOpen={() => setIsUploadMenuVisible(true)}
             onClose={() => setIsUploadMenuVisible(false)}
             onSelectSource={handleSelectSource}
           />
         </View>
 
-        {/* Selected Image Preview with Removal Action */}
+        {/* Selected Image Preview with Removal and Process Actions */}
         {image && (
-          <InvoiceImagePreview imageUri={image} onRemove={removeImage} />
+          <InvoiceImagePreview
+            imageUri={image}
+            isScanning={isScanning}
+            onRemove={removeImage}
+            onProcess={processImage}
+          />
         )}
       </Card.Content>
     </Card>
@@ -93,11 +105,13 @@ export const InvoiceSection = ({
  */
 function UploadSourceMenu({
   visible,
+  disabled,
   onOpen,
   onClose,
   onSelectSource,
 }: {
   visible: boolean;
+  disabled?: boolean;
   onOpen: () => void;
   onClose: () => void;
   onSelectSource: (useCamera: boolean) => void;
@@ -107,7 +121,7 @@ function UploadSourceMenu({
       visible={visible}
       onDismiss={onClose}
       anchor={
-        <Button mode="outlined" onPress={onOpen} icon="upload">
+        <Button mode="outlined" onPress={onOpen} icon="upload" disabled={disabled}>
           Upload
         </Button>
       }
@@ -127,14 +141,18 @@ function UploadSourceMenu({
 }
 
 /**
- * Displays the selected invoice document thumbnail with a removal button.
+ * Displays the selected invoice document thumbnail with side-by-side action buttons.
  */
 function InvoiceImagePreview({
   imageUri,
+  isScanning,
   onRemove,
+  onProcess,
 }: {
   imageUri: string;
+  isScanning: boolean;
   onRemove: () => void;
+  onProcess: () => void;
 }) {
   const theme = useTheme();
 
@@ -149,15 +167,33 @@ function InvoiceImagePreview({
           { backgroundColor: theme.colors.surfaceVariant },
         ]}
       />
-      <Button
-        compact
-        icon="delete-outline"
-        onPress={onRemove}
-        textColor={theme.colors.error}
-        style={styles.removeButton}
-      >
-        Remove Image
-      </Button>
+      <View style={styles.actionRow}>
+        {/* Remove Image Action */}
+        <Button
+          compact
+          mode="outlined"
+          icon="delete-outline"
+          onPress={onRemove}
+          disabled={isScanning}
+          textColor={theme.colors.error}
+          style={styles.actionButton}
+        >
+          Remove
+        </Button>
+
+        {/* Process OCR Action */}
+        <Button
+          compact
+          mode="contained"
+          icon="text-recognition"
+          onPress={onProcess}
+          loading={isScanning}
+          disabled={isScanning}
+          style={styles.actionButton}
+        >
+          {isScanning ? "Processing..." : "Process OCR"}
+        </Button>
+      </View>
     </View>
   );
 }
@@ -198,7 +234,15 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     resizeMode: "contain",
   },
-  removeButton: {
-    marginTop: 8,
+  actionRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 12,
+    width: "100%",
+    justifyContent: "space-between",
+  },
+  actionButton: {
+    flex: 1,
+    borderRadius: 8,
   },
 });

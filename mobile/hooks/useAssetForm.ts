@@ -1,6 +1,9 @@
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useState } from "react";
-import { Keyboard } from "react-native";
+import { Keyboard, Alert } from "react-native";
+import { scanInvoiceImage } from "@/services/invoice.service";
+import { OcrResponse } from "@/types/api";
+import { ApiError } from "@/services/api.client";
 
 export interface AssetFormData {
   serialNumber: string;
@@ -22,23 +25,18 @@ const DEFAULT_FORM_STATE: AssetFormData = {
   assignedTo: "",
   assignedUserId: 0,
   department: "",
-  location: "Lab",
+  location: "",
   purchaseDate: "",
   warrantyDate: "",
   manufacturer: "",
 };
 
-/**
- * Standard image compression and editing options for invoice attachments.
- */
 const INVOICE_IMAGE_PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
-  allowsEditing: true,
+  mediaTypes: ["images"],
+  allowsEditing: false,
   quality: 0.8,
 };
 
-/**
- * Evaluates whether an expiry string corresponds to an expired date relative to today.
- */
 export function checkIsWarrantyExpired(expiryDate?: string): boolean {
   if (!expiryDate || !expiryDate.trim() || expiryDate.toLowerCase() === "yyyy-mm-dd") {
     return false;
@@ -51,10 +49,15 @@ export function checkIsWarrantyExpired(expiryDate?: string): boolean {
   return expiry < today;
 }
 
-/**
- * Custom hook encapsulating asset creation/editing form state, field validation,
- * image acquisition for OCR, and modal date picker triggers.
- */
+function calculateDefaultWarranty(purchaseDateStr?: string | null): string | undefined {
+  if (!purchaseDateStr) return undefined;
+  const parsed = new Date(purchaseDateStr);
+  if (isNaN(parsed.getTime())) return undefined;
+
+  parsed.setFullYear(parsed.getFullYear() + 1);
+  return parsed.toISOString().split("T")[0];
+}
+
 export const useAssetForm = (initialData?: Partial<AssetFormData>) => {
   const [form, setForm] = useState<AssetFormData>({
     ...DEFAULT_FORM_STATE,
@@ -62,10 +65,11 @@ export const useAssetForm = (initialData?: Partial<AssetFormData>) => {
   });
 
   const [image, setImage] = useState<string | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [ocrData, setOcrData] = useState<OcrResponse | null>(null);
   const [showPurchasePicker, setShowPurchasePicker] = useState(false);
   const [showWarrantyPicker, setShowWarrantyPicker] = useState(false);
 
-  // Sync external prefilled data (e.g., when editing an existing asset)
   useEffect(() => {
     if (initialData) {
       setForm((prev) => ({
@@ -75,9 +79,6 @@ export const useAssetForm = (initialData?: Partial<AssetFormData>) => {
     }
   }, [initialData]);
 
-  /**
-   * Updates a specific field on the asset form with strict type checking.
-   */
   const updateField = <K extends keyof AssetFormData>(
     field: K,
     value: AssetFormData[K]
@@ -85,9 +86,6 @@ export const useAssetForm = (initialData?: Partial<AssetFormData>) => {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  /**
-   * Dismisses the virtual keyboard before showing native date picker overlays.
-   */
   const triggerPicker = (type: "purchase" | "warranty") => {
     Keyboard.dismiss();
     setTimeout(() => {
@@ -100,9 +98,21 @@ export const useAssetForm = (initialData?: Partial<AssetFormData>) => {
   };
 
   /**
-   * Captures an image from either the device camera or the photo library.
+   * Only acquires the image and saves it to state without initiating network upload.
    */
   const pickImage = async (useCamera: boolean) => {
+    const permission = useCamera
+      ? await ImagePicker.requestCameraPermissionsAsync()
+      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+    if (!permission.granted) {
+      Alert.alert(
+        "Permission Required",
+        "Camera / library access is required to attach an invoice image."
+      );
+      return;
+    }
+
     const result = useCamera
       ? await ImagePicker.launchCameraAsync(INVOICE_IMAGE_PICKER_OPTIONS)
       : await ImagePicker.launchImageLibraryAsync(INVOICE_IMAGE_PICKER_OPTIONS);
@@ -113,27 +123,70 @@ export const useAssetForm = (initialData?: Partial<AssetFormData>) => {
   };
 
   /**
-   * Discards the currently selected invoice image.
+   * Explicitly triggers OCR processing for the currently attached image.
    */
-  const removeImage = () => setImage(null);
+  const processImage = async () => {
+    if (!image) {
+      Alert.alert("No Image Attached", "Please attach an image before scanning.");
+      return;
+    }
 
-  /**
-   * Resets form fields and attachments to default states.
-   */
+    try {
+      setIsScanning(true);
+      const result = await scanInvoiceImage(image);
+      setOcrData(result);
+
+      const raw = result.rawText || "";
+      const serialMatch = raw.match(/(?:Serial\s*(?:Number|No|#)?|S\/N)[:\s]+([A-Za-z0-9-]+)/i);
+      const modelMatch = raw.match(/(?:Model(?:\s*(?:Name|No|#))?)[:\s]+([A-Za-z0-9-\s]+)/i);
+      const warrantyMatch = raw.match(/(?:Warranty|Warranty\s*Expiry|Expires?)[:\s]+([A-Za-z0-9\s,\/-]+)/i);
+
+      const extractedSerial = serialMatch ? serialMatch[1].trim() : null;
+      const extractedModel = modelMatch ? modelMatch[1].split("\n")[0].trim() : null;
+      const explicitWarranty = warrantyMatch ? warrantyMatch[1].split("\n")[0].trim() : null;
+      const computedWarranty = explicitWarranty || calculateDefaultWarranty(result.invoiceDate);
+
+      setForm((prev) => ({
+        ...prev,
+        serialNumber: extractedSerial || prev.serialNumber,
+        model: extractedModel || prev.model,
+        manufacturer: result.vendorName || prev.manufacturer,
+        purchaseDate: result.invoiceDate || prev.purchaseDate,
+        warrantyDate: computedWarranty || prev.warrantyDate,
+      }));
+    } catch (err: unknown) {
+      const message =
+        err instanceof ApiError || err instanceof Error
+          ? err.message
+          : "Failed to scan invoice image.";
+      Alert.alert("OCR Scan Notice", message);
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
+  const removeImage = () => {
+    setImage(null);
+    setOcrData(null);
+  };
+
   const resetForm = () => {
     setForm(DEFAULT_FORM_STATE);
     setImage(null);
+    setOcrData(null);
   };
 
-  // Basic required field constraints
   const isFormValid =
     form.serialNumber.trim() !== "" && form.model.trim() !== "";
 
   return {
     form,
     image,
+    isScanning,
+    ocrData,
     updateField,
     pickImage,
+    processImage,
     removeImage,
     isFormValid,
     resetForm,
