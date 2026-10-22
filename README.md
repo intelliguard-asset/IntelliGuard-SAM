@@ -9,11 +9,7 @@ cp .env.example .env   # set POSTGRES_PASSWORD and JWT_SECRET (32+ characters)
 docker compose up -d --build
 ```
 
-The app listens on port 8080. Point Nginx Proxy Manager at `http://<oracle-host>:8080`. Leave 8080 closed in the Oracle security list and on the host firewall. Open 80 and 443 only. In Cloudflare, add a proxied A record and set SSL to Full (strict). NPM terminates TLS.
-
-`git pull && docker compose up -d --build` on the server ships later source changes. The `pgdata` volume keeps the database.
-
-## Windows agent
+## Windows agent (test-only)
 
 On each PC, publish the agent, set `Agent:BaseUrl` in `appsettings.json` to `https://<domain>`, then install it as a service. LocalSystem is required so the lock command can disconnect the console session.
 
