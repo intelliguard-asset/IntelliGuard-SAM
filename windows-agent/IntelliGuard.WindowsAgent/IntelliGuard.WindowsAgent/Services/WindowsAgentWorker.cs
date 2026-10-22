@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Hosting;
+﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System;
 using IntelliGuard.WindowsAgent.Services.Commands;
@@ -11,16 +12,24 @@ namespace IntelliGuard.WindowsAgent.Services
         private readonly CommandHandler _commandHandler;
         private readonly ILogger<WindowsAgentWorker> _logger;
 
-        private readonly int _agentId = 1;
+        private readonly int _agentId;
+        private readonly string _username;
+        private readonly string _password;
 
         public WindowsAgentWorker(
             ApiClient apiClient,
             CommandHandler commandHandler,
-            ILogger<WindowsAgentWorker> logger)
+            ILogger<WindowsAgentWorker> logger,
+            IConfiguration configuration)
         {
             _apiClient = apiClient;
             _commandHandler = commandHandler;
             _logger = logger;
+            _agentId = configuration.GetValue("Agent:AgentId", 1);
+            _username = configuration["Agent:Username"]
+                ?? throw new InvalidOperationException("Agent:Username is not configured.");
+            _password = configuration["Agent:Password"]
+                ?? throw new InvalidOperationException("Agent:Password is not configured.");
         }
 
         protected override async Task ExecuteAsync(
@@ -36,8 +45,8 @@ namespace IntelliGuard.WindowsAgent.Services
 
                     // Authenticate with backend
                     var loggedIn = await _apiClient.LoginAsync(
-                        "admin_01",
-                        "Admin123!"
+                        _username,
+                        _password
                     );
 
                     if (!loggedIn)

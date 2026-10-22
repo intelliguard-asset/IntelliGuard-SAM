@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 
-const LOCAL_DEV_IP = "192.168.0.31";
+const LOCAL_DEV_IP = "10.0.0.149";
 const PORT = "5236";
 
 function resolveApiBaseUrl(): string {
@@ -11,6 +11,10 @@ function resolveApiBaseUrl(): string {
 
   if (Platform.OS === "android") {
     return `http://10.0.2.2:${PORT}/api`;
+  }
+
+  if (Platform.OS === "web") {
+    return `http://127.0.0.1:${PORT}/api`;
   }
 
   return `http://${LOCAL_DEV_IP}:${PORT}/api`;

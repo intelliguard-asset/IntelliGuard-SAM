@@ -1,0 +1,13 @@
+.git
+**/.DS_Store
+**/node_modules
+**/bin
+**/obj
+**/.expo
+**/dist
+ai-service/sample-invoices
+ai-service/benchmark-results
+ai-service/tests
+ai-service/docs
+windows-agent
+.env
