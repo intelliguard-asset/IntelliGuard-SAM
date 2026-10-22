@@ -75,29 +75,6 @@ public static class DbSeeder
         await context.Assets.AddRangeAsync(assets);
         await context.SaveChangesAsync();
 
-        var auditLogs = new List<AuditLog>
-        {
-            new AuditLog
-            {
-                LogId = 501,
-                AssetId = 1002,
-                ActionType = "StatusChange",
-                Details = "Marked as Stolen by Admin",
-                Timestamp = new DateTime(2026, 2, 5, 10, 30, 0, DateTimeKind.Utc)
-            },
-            new AuditLog
-            {
-                LogId = 502,
-                AssetId = 1002,
-                ActionType = "LockCommand",
-                Details = "Device Locked via Agent",
-                Timestamp = new DateTime(2026, 2, 5, 10, 30, 45, DateTimeKind.Utc)
-            }
-        };
-
-        await context.AuditLogs.AddRangeAsync(auditLogs);
-        await context.SaveChangesAsync();
-
         var agent = new WindowsAgent
         {
             AgentId = 1,
@@ -107,17 +84,6 @@ public static class DbSeeder
             Task = null
         };
         await context.WindowsAgents.AddAsync(agent);
-        await context.SaveChangesAsync();
-
-        var command = new Command
-        {
-            CommandId = 1,
-            CommandList = "Lock",
-            AgentId = 1,
-            CreatedAt = DateTime.UtcNow,
-            IsExecuted = false
-        };
-        await context.Commands.AddAsync(command);
         await context.SaveChangesAsync();
 
         await SyncIdentitySequencesAsync(context);
