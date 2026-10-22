@@ -26,7 +26,7 @@ docker run -d --name sam_postgres -p 5432:5432 \
 
 ### 2. Start the API
 
-`dotnet run` uses Development and applies pending migrations before seed.
+`dotnet run` uses Development and applies pending migrations before seed. Production does the same when the database is relational. Tests use an in-memory database and skip migrations.
 
 ```bash
 cd IntelliGuard.API

@@ -17,14 +17,16 @@ namespace IntelliGuard.WindowsAgent
 
         public static IHostBuilder CreateHostBuilder(string[] args) =>
             Host.CreateDefaultBuilder(args)
+                .UseContentRoot(AppContext.BaseDirectory)
                 .UseWindowsService()
                 .ConfigureServices((hostContext, services) =>
                 {
+                    var baseUrl = hostContext.Configuration["Agent:BaseUrl"]
+                        ?? throw new InvalidOperationException("Agent:BaseUrl is not configured.");
+
                     // Backend API communication
                     services.AddSingleton(provider =>
-                        new ApiClient(
-                            "http://192.168.0.10:5236"
-                        )
+                        new ApiClient(baseUrl)
                     );
 
                     // Agent commands

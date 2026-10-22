@@ -99,7 +99,7 @@ app.UseStatusCodePages(async statusContext =>
 using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    if (app.Environment.IsDevelopment())
+    if (context.Database.IsRelational())
         await context.Database.MigrateAsync();
     await DbSeeder.SeedAsync(context);
 }
@@ -114,6 +114,9 @@ if (!app.Environment.IsEnvironment("Testing"))
 {
     app.UseHttpsRedirection();
 }
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -149,6 +152,7 @@ app.MapUserEndpoints();
 app.MapAssetEndpoints();
 app.MapAgentEndpoints();
 app.MapInvoiceEndpoints();
+app.MapFallbackToFile("index.html");
 
 app.Run();
 
