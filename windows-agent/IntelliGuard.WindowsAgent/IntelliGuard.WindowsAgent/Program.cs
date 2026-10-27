@@ -1,6 +1,8 @@
-﻿using System.Threading.Tasks;
+﻿using System;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using IntelliGuard.WindowsAgent.Services;
 using IntelliGuard.WindowsAgent.Services.Commands;
 
@@ -19,10 +21,21 @@ namespace IntelliGuard.WindowsAgent
             Host.CreateDefaultBuilder(args)
                 .UseContentRoot(AppContext.BaseDirectory)
                 .UseWindowsService()
+                .ConfigureLogging(logging =>
+                {
+                    // Disable Windows Event Log provider to prevent startup crash
+                    logging.ClearProviders();
+
+                    // Enable console and debug logging
+                    logging.AddConsole();
+                    logging.AddDebug();
+                })
                 .ConfigureServices((hostContext, services) =>
                 {
                     var baseUrl = hostContext.Configuration["Agent:BaseUrl"]
-                        ?? throw new InvalidOperationException("Agent:BaseUrl is not configured.");
+                        ?? throw new InvalidOperationException(
+                            "Agent:BaseUrl is not configured."
+                        );
 
                     // Backend API communication
                     services.AddSingleton(provider =>
@@ -34,8 +47,14 @@ namespace IntelliGuard.WindowsAgent
                     services.AddSingleton<WipeCommand>();
                     services.AddSingleton<CommandHandler>();
 
+                    // Persistent lockdown state
+                    services.AddSingleton<LockdownState>();
+
                     // Background Windows Agent
                     services.AddHostedService<WindowsAgentWorker>();
+
+                    // Persistent lock enforcement
+                    services.AddHostedService<LockdownEnforcementService>();
                 });
     }
 }

@@ -60,7 +60,7 @@ public class ApiClient
         return true;
     }
 
-    public async Task<bool> SendHeartbeatAsync(int agentId, string status, int batteryHealth)
+    public async Task<HeartbeatResponse?> SendHeartbeatAsync(int agentId, string status, int batteryHealth)
     {
         var heartbeatData = new
         {
@@ -79,7 +79,17 @@ public class ApiClient
             content
         );
 
-        return response.IsSuccessStatusCode;
+        if (!response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        var json = await response.Content.ReadAsStringAsync();
+
+        return JsonSerializer.Deserialize<HeartbeatResponse>(
+            json,
+            _jsonOptions
+        );
     }
 
     public async Task<List<CommandDto>> GetCommandsAsync(int agentId)
