@@ -1,141 +1,192 @@
-# Windows Agent (C# Service)
-
-
-
-**IntelliGuard Windows Agent**
-
 # IntelliGuard Windows Agent (C# Service)
 
 ## Overview
-The Windows Agent is the client-side background service component of the IntelliGuard Smart Asset Manager system. Running natively as a Windows Service, its job is to continuously communicate with the backend API, monitor for device commands, and execute them safely. This prototype proves the full command lifecycle and cross-VM communication architecture from backend to agent and back.
 
-## What It Does
-The agent runs in a continuous background loop and performs the following:
-* Authenticates with the backend API using JWT tokens.
-* Sends periodic heartbeats to report device status.
-* Polls the API for pending commands via `/api/agents/{agentId}/commands`.
-* Simulates execution of received commands (e.g., Lock, Wipe).
-* Marks commands as completed back on the backend after execution.
+The IntelliGuard Windows Agent is a background Windows Service responsible for communicating with the IntelliGuard backend API and executing device management commands.
 
----
+The Agent is developed using C# and .NET and runs independently in the background, even when no user is actively using the application.
 
-## How It Works (Flow)
-```text
-Backend: Mark asset as stolen
-  ↓
-Command created: "Lock"
-  ↓
-Windows Agent polls API
-  ↓
-Agent receives command
-  ↓
-Agent simulates execution
-  ↓
-Agent marks command as completed
-  ↓
-Backend updates audit logs
+Its main purpose is to monitor an asset's status, process commands from the backend, and enforce security actions when a device is reported stolen.
 
+The Agent now supports **persistent lockdown**, meaning a stolen device will continue to be locked even after a user signs back in, Windows restarts, or the backend connection is temporarily lost.
 
-Project Structure
-Plaintext
-IntelliGuard.WindowsAgent
-├── Program.cs                         # Service setup and dependency injection host
-├── Services
-│   ├── ApiClient.cs                   # Handles secure API communication & JWT
-│   └── WindowsAgentWorker.cs          # Main background worker loop and execution logic
-└── Models
-    ├── LoginResponse.cs
-    ├── UserDto.cs
-    ├── CommandsResponse.cs
-    └── CommandDto.cs
-```
-## How It Works (Flow)
-```text
-Backend: Mark asset as stolen
-  ↓
-Command created: "Lock"
-  ↓
-Windows Agent polls API
-  ↓
-Agent receives command
-  ↓
-Agent simulates execution
-  ↓
-Agent marks command as completed
-  ↓
-Backend updates audit logs
+## Features
 
+- **JWT Authentication:** Authenticates with the backend API before communicating with protected endpoints.
+- **Heartbeat Monitoring:** Sends periodic heartbeats and receives the asset's current status from the backend.
+- **Command Polling:** Checks the backend for pending commands through `/api/agents/{agentId}/commands`.
+- **Command Execution:** Processes supported device commands, including Lock functionality.
+- **Persistent Lockdown:** Continuously enforces Windows session locking while the asset is marked `Stolen`.
+- **Local State Storage:** Saves the asset's lockdown status locally so enforcement can continue without backend connectivity.
+- **Automatic Startup:** Runs as a Windows Service configured to start automatically when Windows boots.
+- **Backend Recovery:** Resumes communication when the backend becomes available and updates the local lockdown state.
+- **Command Status Reporting:** Reports command execution results to the backend.
 
-Project Structure
-Plaintext
-IntelliGuard.WindowsAgent
-├── Program.cs                         # Service setup and dependency injection host
-├── Services
-│   ├── ApiClient.cs                   # Handles secure API communication & JWT
-│   └── WindowsAgentWorker.cs          # Main background worker loop and execution logic
-└── Models
-    ├── LoginResponse.cs
-    ├── UserDto.cs
-    ├── CommandsResponse.cs
-    └── CommandDto.cs
-```
-Installation & Running
+## How It Works
 
-Prerequisites
-.NET SDK installed on the client machine/VM.
+### 1. Normal Operation
 
-Backend API running on the Server VM (configured to listen on all interfaces, e.g., http://0.0.0.0:5236).
-
-1. Build the Release Executable
-Compile the project into a release build:
+When the asset is marked `Active`, the Agent runs in the background and communicates with the backend API.
 
 ```text
-Bash
-dotnet publish -c Release -o bin\release
+Windows Agent starts
+        ↓
+Authenticates with backend using JWT
+        ↓
+Sends heartbeat
+        ↓
+Backend returns asset status: Active
+        ↓
+Agent saves local state: Active
+        ↓
+Agent polls for pending commands
+        ↓
+Waits 5 seconds and repeats
 ```
 
-2. Register as a Windows Service
-Open PowerShell as Administrator on your client machine and register the service using sc create (ensure the path matches your machine's layout):
+### 2. Persistent Lockdown
+
+When an administrator marks an asset as `Stolen`, the backend returns the updated status through the heartbeat response.
+
+The Agent saves the status locally and begins enforcing Windows session locking.
 
 ```text
-DOS
-sc create IntelliGuardAgent binPath= "C:\path\to\your\bin\release\IntelliGuard.WindowsAgent.exe" start= auto
-```
-3. Start, Stop, and Manage the Service
-Manage the background service lifecycle using standard Windows commands:
-
-```text
-DOS
-# Start the service
-sc start IntelliGuardAgent
-
-# Stop the service
-sc stop IntelliGuardAgent
-
-# Check status
-sc query IntelliGuardAgent
-```
-
-Configuration
-Inside your agent configuration or ApiClient.cs, make sure your base URL points directly to your Server VM's IP address (avoiding localhost when crossing VMs):
-
-```text
-C#
-var baseUrl = "[http://192.168.56.101:5236](http://192.168.56.101:5236)";
+Administrator marks asset as Stolen
+        ↓
+Backend database updates asset status
+        ↓
+Windows Agent sends heartbeat
+        ↓
+Backend returns asset status: Stolen
+        ↓
+Agent saves local lockdown state
+        ↓
+LockdownEnforcementService activates
+        ↓
+Windows session locks/disconnects
+        ↓
+User signs back in using PIN
+        ↓
+Agent locks session again
+        ↓
+Continues while asset remains Stolen
 ```
 
-Sample Event Logs / Output
-When running or viewing logs via Windows Event Viewer (eventvwr):
+Lock enforcement runs approximately every 5 seconds while lockdown is active.
 
+### 3. Backend Connection Loss
+
+The Agent maintains its lockdown state locally.
+
+If the backend becomes unavailable while an asset is marked `Stolen`, the Agent continues enforcing the lock using its saved state.
 
 ```text
-Windows Agent started...
----- New Cycle ----
-Login success.
-Heartbeat sent.
-Command received: Lock
-Simulating system lock...
-Command marked as completed.
-Waiting 5 seconds...
+Asset status: Stolen
+        ↓
+Agent saves lockdown.state
+        ↓
+Backend connection lost
+        ↓
+Agent cannot retrieve new status
+        ↓
+Local state remains Stolen
+        ↓
+Persistent locking continues
+        ↓
+Backend connection restored
+        ↓
+Agent resumes heartbeat communication
+```
 
+### 4. Restoring Normal Access
 
+When an administrator changes the asset status back to `Active`, the Agent receives the updated status through its heartbeat response.
+
+```text
+Administrator marks asset as Active
+        ↓
+Backend updates asset status
+        ↓
+Agent receives Active status
+        ↓
+Local lockdown state updated
+        ↓
+Persistent locking stops
+        ↓
+User can access Windows normally
+```
+
+## Project Structure
+
+```text
+IntelliGuard.WindowsAgent/
+│
+├── Program.cs
+│   # Windows Service host, logging and dependency injection
+│
+├── Services/
+│   ├── ApiClient.cs
+│   │   # Backend communication and JWT authentication
+│   │
+│   ├── WindowsAgentWorker.cs
+│   │   # Heartbeats, command polling and execution reporting
+│   │
+│   ├── LockdownState.cs
+│   │   # Manages and saves persistent lockdown status
+│   │
+│   ├── LockdownEnforcementService.cs
+│   │   # Continuously enforces lockdown when required
+│   │
+│   └── Commands/
+│       ├── CommandHandler.cs
+│       ├── LockCommand.cs
+│       └── WipeCommand.cs
+│
+├── Models/
+│   ├── HeartbeatResponse.cs
+│   ├── LoginResponse.cs
+│   ├── UserDto.cs
+│   ├── CommandsResponse.cs
+│   └── CommandDto.cs
+│
+└── appsettings.json
+    # Agent configuration
+```
+
+## Installation and Running
+
+### Prerequisites
+
+- Windows 10 or Windows 11
+- .NET SDK for building the Agent
+- Compatible .NET runtime on the client machine
+- IntelliGuard backend API running and accessible over the network
+- Administrator privileges to register the Windows Service
+
+### 1. Configure the Agent
+
+Update the `Agent` section in `appsettings.json`:
+
+```json
+{
+  "Agent": {
+    "BaseUrl": "http://192.168.0.28:5236",
+    "AgentId": 1,
+    "AssetId": 1002,
+    "Username": "YOUR_USERNAME",
+    "Password": "YOUR_PASSWORD"
+  }
+}
+```
+
+Replace the example values with your own configuration. Do not commit real credentials to GitHub.
+
+The backend address must be reachable from the Windows machine running the Agent.
+
+The current development setup uses HTTP on a private network. HTTPS should be used for production deployment.
+
+### 2. Publish the Windows Agent
+
+From the Windows Agent project directory, run:
+
+```
