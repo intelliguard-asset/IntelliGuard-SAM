@@ -109,7 +109,9 @@ public static class AgentEndpoints
             return Results.Ok(new
             {
                 message = "Heartbeat received",
-                agentId,
+                agentId = agent.AgentId,
+                assetId = agent.AssetId,
+                assetStatus = agent.Asset?.CurrentStatus,
                 timestamp = DateTime.UtcNow
             });
         })
