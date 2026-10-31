@@ -55,6 +55,19 @@ def configure_tesseract():
 configure_tesseract()
 
 
+# OCR upload safety limits
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_IMAGE_PIXELS = 25_000_000
+
+SUPPORTED_IMAGE_FORMATS = {
+    "JPEG",
+    "PNG",
+    "WEBP",
+    "TIFF",
+    "BMP",
+}
+
+
 class OcrResult(BaseModel):
     rawText: str
     vendorName: Optional[str] = None
@@ -614,9 +627,38 @@ def extract_fields(text):
 
 
 def process_uploaded_image(image_file):
-    pil_image = Image.open(
-        image_file
-    ).convert("RGB")
+    try:
+        with Image.open(image_file) as source_image:
+
+            if source_image.format not in SUPPORTED_IMAGE_FORMATS:
+                raise HTTPException(
+                    status_code=415,
+                    detail="Unsupported image format.",
+                )
+
+            pixel_count = (
+                source_image.width * source_image.height
+            )
+
+            if pixel_count > MAX_IMAGE_PIXELS:
+                raise HTTPException(
+                    status_code=413,
+                    detail="Image dimensions exceed the allowed limit.",
+                )
+
+            pil_image = source_image.convert("RGB")
+
+    except Image.DecompressionBombError as exc:
+        raise HTTPException(
+            status_code=413,
+            detail="Image dimensions exceed the allowed limit.",
+        ) from exc
+
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise HTTPException(
+            status_code=400,
+            detail="Uploaded file is not a valid image.",
+        ) from exc
 
     # Correct small rotations before Tesseract OCR.
     corrected_image = deskew_image(pil_image)
@@ -671,11 +713,31 @@ async def ocr(
     try:
         await image.seek(0)
 
+        image.file.seek(0, os.SEEK_END)
+        upload_size = image.file.tell()
+
+        await image.seek(0)
+
+        if upload_size == 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Uploaded image is empty.",
+            )
+
+        if upload_size > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail="Image exceeds the 10 MB upload limit.",
+            )
+
         result = process_uploaded_image(
             image.file,
         )
 
         return result
+
+    except HTTPException:
+        raise
 
     except UnidentifiedImageError as exc:
         raise HTTPException(
