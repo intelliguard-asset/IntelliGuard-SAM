@@ -2,6 +2,7 @@
 import os
 import re
 import shutil
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Optional
@@ -12,7 +13,7 @@ import pytesseract
 import uvicorn
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageFilter, UnidentifiedImageError
 from pydantic import BaseModel
 
 
@@ -53,6 +54,19 @@ def configure_tesseract():
 
 
 configure_tesseract()
+
+
+# OCR upload safety limits
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_IMAGE_PIXELS = 25_000_000
+
+SUPPORTED_IMAGE_FORMATS = {
+    "JPEG",
+    "PNG",
+    "WEBP",
+    "TIFF",
+    "BMP",
+}
 
 
 class OcrResult(BaseModel):
@@ -613,10 +627,158 @@ def extract_fields(text):
     }
 
 
+def is_plausible_invoice_date(value):
+    """Reject impossible dates in auxiliary OCR without changing legacy parsing."""
+    for fmt in ("%B %d, %Y", "%Y-%m-%d", "%Y/%m/%d", "%m-%d-%Y", "%d-%m-%Y", "%m/%d/%Y", "%d/%m/%Y"):
+        try:
+            year = datetime.strptime(value, fmt).year
+            return 1990 <= year <= 2100
+        except ValueError:
+            continue
+    return False
+
+
+def recover_missing_invoice_fields(pil_image, fields):
+    """Apply bounded fallback OCR only when critical fields are uncertain.
+
+    Full-document recognition remains the primary source of truth. These
+    additional passes target small text that is easily lost after blur,
+    without rewriting values that the normal pipeline already extracted.
+    """
+    recovered = fields.copy()
+
+    # Layout-preserving PSM 11 can recognize small dates more reliably when
+    # given less surrounding content. Do not inspect the footer, where due
+    # dates and payment dates may appear instead of the invoice date.
+    if recovered["invoiceDate"] is None:
+        upper = pil_image.crop(
+            (0, 0, pil_image.width, max(1, int(pil_image.height * 0.4)))
+        )
+        upper_text = pytesseract.image_to_string(
+            upper,
+            lang="eng",
+            config="--oem 3 --psm 11",
+        )
+        # Keep due dates and payment dates out of the fallback candidates.
+        date_text = "\n".join(
+            line for line in upper_text.splitlines()
+            if not re.search(
+                r"\b(?:due\s+date|pay\s+by|payment\s+date|shipping\s+date)\b",
+                line,
+                re.IGNORECASE,
+            )
+        )
+        candidate_date = extract_invoice_date(date_text)
+        if candidate_date is not None and is_plausible_invoice_date(candidate_date):
+            recovered["invoiceDate"] = candidate_date
+
+    # A blurred logo sometimes loses its business name but retains its
+    # suffix (e.g., "& CO."). Only replace that incomplete suffix when
+    # a second pass actually supplies a credible preceding name.
+    vendor = recovered["vendorName"]
+    if vendor and re.fullmatch(r"\s*&\s*co\.?\s*", vendor, re.IGNORECASE):
+        sharpened = pil_image.filter(
+            ImageFilter.UnsharpMask(radius=2, percent=350, threshold=0)
+        )
+        sharp_text = pytesseract.image_to_string(
+            sharpened,
+            lang="eng",
+            config="--oem 3 --psm 3",
+        )
+        candidate_vendor = extract_vendor_name(sharp_text.splitlines())
+        if candidate_vendor:
+            normalized = re.sub(r"\s*&\s*", " & ", candidate_vendor).strip()
+            if (
+                re.search(r"\b[A-Za-z]{3,}\s*&\s*CO\.?$", normalized, re.IGNORECASE)
+                and not re.search(r"\b(?:invoice|receipt)\b", normalized, re.IGNORECASE)
+            ):
+                recovered["vendorName"] = normalized
+
+    return recovered
+
+
+def recognize_strong_total(text):
+    """Read a specifically labelled payment total, not a nearby subtotal."""
+    for label in ("Grand Total", "Total Amount Due", "Amount Due", "Balance Due"):
+        value = extract_money_after_label(text, label)
+        if value is not None:
+            return value
+    return None
+
+
+def recover_disputed_total(pil_image, ocr_texts, current_total):
+    """Conservatively recheck disputed totals in the lower-right document region.
+
+    OCR of a complete blurred page can confuse currency symbols and digits.
+    Replacing a recognised amount is risky, so we only consider a change if
+    the primary OCR passes actually disagree, and both targeted readings of
+    the labelled total agree. No values are calculated or guessed.
+    """
+    readings = [extract_total_amount(text) for text in ocr_texts]
+    known_readings = {value for value in readings if value is not None}
+
+    if current_total is not None and len(known_readings) <= 1:
+        return current_total
+
+    # A bounded region avoids surrounding line-item prices and customer data.
+    w, h = pil_image.size
+    region = pil_image.crop((int(w * 0.55), int(h * 0.53), w, int(h * 0.81)))
+    if region.width < 2 or region.height < 2:
+        return current_total
+
+    sharpened = region.filter(
+        ImageFilter.UnsharpMask(radius=2, percent=350, threshold=0)
+    )
+    enlarged = region.resize(
+        (region.width * 3, region.height * 3),
+        Image.Resampling.LANCZOS,
+    ).filter(ImageFilter.UnsharpMask(radius=3, percent=300, threshold=0))
+
+    first = recognize_strong_total(pytesseract.image_to_string(
+        sharpened, lang="eng", config="--oem 3 --psm 6"
+    ))
+    second = recognize_strong_total(pytesseract.image_to_string(
+        enlarged, lang="eng", config="--oem 3 --psm 6"
+    ))
+
+    if first is not None and first == second:
+        return first
+    return current_total
+
+
 def process_uploaded_image(image_file):
-    pil_image = Image.open(
-        image_file
-    ).convert("RGB")
+    try:
+        with Image.open(image_file) as source_image:
+
+            if source_image.format not in SUPPORTED_IMAGE_FORMATS:
+                raise HTTPException(
+                    status_code=415,
+                    detail="Unsupported image format.",
+                )
+
+            pixel_count = (
+                source_image.width * source_image.height
+            )
+
+            if pixel_count > MAX_IMAGE_PIXELS:
+                raise HTTPException(
+                    status_code=413,
+                    detail="Image dimensions exceed the allowed limit.",
+                )
+
+            pil_image = source_image.convert("RGB")
+
+    except Image.DecompressionBombError as exc:
+        raise HTTPException(
+            status_code=413,
+            detail="Image dimensions exceed the allowed limit.",
+        ) from exc
+
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise HTTPException(
+            status_code=400,
+            detail="Uploaded file is not a valid image.",
+        ) from exc
 
     # Correct small rotations before Tesseract OCR.
     corrected_image = deskew_image(pil_image)
@@ -636,6 +798,11 @@ def process_uploaded_image(image_file):
 
     fields = extract_fields(
         combined_text
+    )
+
+    fields = recover_missing_invoice_fields(corrected_image, fields)
+    fields["totalAmount"] = recover_disputed_total(
+        corrected_image, ocr_texts, fields["totalAmount"]
     )
 
     return {
@@ -671,11 +838,31 @@ async def ocr(
     try:
         await image.seek(0)
 
+        image.file.seek(0, os.SEEK_END)
+        upload_size = image.file.tell()
+
+        await image.seek(0)
+
+        if upload_size == 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Uploaded image is empty.",
+            )
+
+        if upload_size > MAX_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail="Image exceeds the 10 MB upload limit.",
+            )
+
         result = process_uploaded_image(
             image.file,
         )
 
         return result
+
+    except HTTPException:
+        raise
 
     except UnidentifiedImageError as exc:
         raise HTTPException(
