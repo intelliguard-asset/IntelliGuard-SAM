@@ -697,6 +697,55 @@ def recover_missing_invoice_fields(pil_image, fields):
     return recovered
 
 
+def recognize_strong_total(text):
+    """Read a specifically labelled payment total, not a nearby subtotal."""
+    for label in ("Grand Total", "Total Amount Due", "Amount Due", "Balance Due"):
+        value = extract_money_after_label(text, label)
+        if value is not None:
+            return value
+    return None
+
+
+def recover_disputed_total(pil_image, ocr_texts, current_total):
+    """Conservatively recheck disputed totals in the lower-right document region.
+
+    OCR of a complete blurred page can confuse currency symbols and digits.
+    Replacing a recognised amount is risky, so we only consider a change if
+    the primary OCR passes actually disagree, and both targeted readings of
+    the labelled total agree. No values are calculated or guessed.
+    """
+    readings = [extract_total_amount(text) for text in ocr_texts]
+    known_readings = {value for value in readings if value is not None}
+
+    if current_total is not None and len(known_readings) <= 1:
+        return current_total
+
+    # A bounded region avoids surrounding line-item prices and customer data.
+    w, h = pil_image.size
+    region = pil_image.crop((int(w * 0.55), int(h * 0.53), w, int(h * 0.81)))
+    if region.width < 2 or region.height < 2:
+        return current_total
+
+    sharpened = region.filter(
+        ImageFilter.UnsharpMask(radius=2, percent=350, threshold=0)
+    )
+    enlarged = region.resize(
+        (region.width * 3, region.height * 3),
+        Image.Resampling.LANCZOS,
+    ).filter(ImageFilter.UnsharpMask(radius=3, percent=300, threshold=0))
+
+    first = recognize_strong_total(pytesseract.image_to_string(
+        sharpened, lang="eng", config="--oem 3 --psm 6"
+    ))
+    second = recognize_strong_total(pytesseract.image_to_string(
+        enlarged, lang="eng", config="--oem 3 --psm 6"
+    ))
+
+    if first is not None and first == second:
+        return first
+    return current_total
+
+
 def process_uploaded_image(image_file):
     try:
         with Image.open(image_file) as source_image:
@@ -752,6 +801,9 @@ def process_uploaded_image(image_file):
     )
 
     fields = recover_missing_invoice_fields(corrected_image, fields)
+    fields["totalAmount"] = recover_disputed_total(
+        corrected_image, ocr_texts, fields["totalAmount"]
+    )
 
     return {
         "rawText": best_raw_text,
