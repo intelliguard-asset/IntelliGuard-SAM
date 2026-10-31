@@ -2,6 +2,7 @@
 import os
 import re
 import shutil
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Optional
@@ -12,7 +13,7 @@ import pytesseract
 import uvicorn
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageFilter, UnidentifiedImageError
 from pydantic import BaseModel
 
 
@@ -626,6 +627,76 @@ def extract_fields(text):
     }
 
 
+def is_plausible_invoice_date(value):
+    """Reject impossible dates in auxiliary OCR without changing legacy parsing."""
+    for fmt in ("%B %d, %Y", "%Y-%m-%d", "%Y/%m/%d", "%m-%d-%Y", "%d-%m-%Y", "%m/%d/%Y", "%d/%m/%Y"):
+        try:
+            year = datetime.strptime(value, fmt).year
+            return 1990 <= year <= 2100
+        except ValueError:
+            continue
+    return False
+
+
+def recover_missing_invoice_fields(pil_image, fields):
+    """Apply bounded fallback OCR only when critical fields are uncertain.
+
+    Full-document recognition remains the primary source of truth. These
+    additional passes target small text that is easily lost after blur,
+    without rewriting values that the normal pipeline already extracted.
+    """
+    recovered = fields.copy()
+
+    # Layout-preserving PSM 11 can recognize small dates more reliably when
+    # given less surrounding content. Do not inspect the footer, where due
+    # dates and payment dates may appear instead of the invoice date.
+    if recovered["invoiceDate"] is None:
+        upper = pil_image.crop(
+            (0, 0, pil_image.width, max(1, int(pil_image.height * 0.4)))
+        )
+        upper_text = pytesseract.image_to_string(
+            upper,
+            lang="eng",
+            config="--oem 3 --psm 11",
+        )
+        # Keep due dates and payment dates out of the fallback candidates.
+        date_text = "\n".join(
+            line for line in upper_text.splitlines()
+            if not re.search(
+                r"\b(?:due\s+date|pay\s+by|payment\s+date|shipping\s+date)\b",
+                line,
+                re.IGNORECASE,
+            )
+        )
+        candidate_date = extract_invoice_date(date_text)
+        if candidate_date is not None and is_plausible_invoice_date(candidate_date):
+            recovered["invoiceDate"] = candidate_date
+
+    # A blurred logo sometimes loses its business name but retains its
+    # suffix (e.g., "& CO."). Only replace that incomplete suffix when
+    # a second pass actually supplies a credible preceding name.
+    vendor = recovered["vendorName"]
+    if vendor and re.fullmatch(r"\s*&\s*co\.?\s*", vendor, re.IGNORECASE):
+        sharpened = pil_image.filter(
+            ImageFilter.UnsharpMask(radius=2, percent=350, threshold=0)
+        )
+        sharp_text = pytesseract.image_to_string(
+            sharpened,
+            lang="eng",
+            config="--oem 3 --psm 3",
+        )
+        candidate_vendor = extract_vendor_name(sharp_text.splitlines())
+        if candidate_vendor:
+            normalized = re.sub(r"\s*&\s*", " & ", candidate_vendor).strip()
+            if (
+                re.search(r"\b[A-Za-z]{3,}\s*&\s*CO\.?$", normalized, re.IGNORECASE)
+                and not re.search(r"\b(?:invoice|receipt)\b", normalized, re.IGNORECASE)
+            ):
+                recovered["vendorName"] = normalized
+
+    return recovered
+
+
 def process_uploaded_image(image_file):
     try:
         with Image.open(image_file) as source_image:
@@ -679,6 +750,8 @@ def process_uploaded_image(image_file):
     fields = extract_fields(
         combined_text
     )
+
+    fields = recover_missing_invoice_fields(corrected_image, fields)
 
     return {
         "rawText": best_raw_text,
