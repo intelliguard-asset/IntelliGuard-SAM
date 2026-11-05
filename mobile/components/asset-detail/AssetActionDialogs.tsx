@@ -4,6 +4,7 @@ import {
   markAssetStolen,
   updateAsset,
 } from "@/services/asset.service";
+import { readAssignedUserId } from "@/utils/assetAdapter";
 import { AssetPayload, BackendAsset } from "@/types/api";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
@@ -64,8 +65,8 @@ function resolveAssignedUserId(
   fallbackUserId: number
 ): number {
   return (
-    Number(freshAsset.assignedUserId) ||
-    Number(propAsset.assignedUserId) ||
+    readAssignedUserId(freshAsset) ||
+    readAssignedUserId(propAsset) ||
     fallbackUserId ||
     0
   );
