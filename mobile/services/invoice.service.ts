@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { File } from "expo-file-system";
 import { ENV } from "@/config/env";
 import { getAuthToken, ApiError } from "./api.client";
@@ -9,9 +10,15 @@ export async function scanInvoiceImage(imageUri: string): Promise<OcrResponse> {
     throw new ApiError("No active session. Please log in.", 401);
   }
 
-  const file = new File(imageUri);
   const formData = new FormData();
-  formData.append("image", file as any);
+  if (Platform.OS === "web") {
+    // expo-file-system File throws on web. The picker uri is a blob: URL.
+    const blob = await (await fetch(imageUri)).blob();
+    const image = blob.type.startsWith("image/") ? blob : new Blob([blob], { type: "image/jpeg" });
+    formData.append("image", image as any);
+  } else {
+    formData.append("image", new File(imageUri) as any);
+  }
 
   const response = await fetch(`${ENV.API_BASE_URL}/invoices/ocr`, {
     method: "POST",
