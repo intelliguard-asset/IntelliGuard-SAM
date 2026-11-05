@@ -9,7 +9,7 @@ export interface BackendAsset {
   manufacturer?: string;
   location?: string;
   assignedUserId?: number;
-  assignedUser?: { fullName?: string; department?: string };
+  assignedUser?: { userId?: number; fullName?: string; department?: string };
   assignedTo?: string;
   department?: string;
   currentStatus?: AssetStatus;

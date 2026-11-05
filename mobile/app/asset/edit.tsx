@@ -3,6 +3,7 @@ import { BasicInfoSection } from "@/components/asset-list/form-sections/BasicInf
 import { WarrantySection } from "@/components/asset-list/form-sections/WarrantySection";
 import { useAssetForm } from "@/hooks/useAssetForm";
 import { fetchAssetBySerial, updateAsset } from "@/services/asset.service";
+import { readAssignedUserId } from "@/utils/assetAdapter";
 import { AssetPayload, AssetStatus } from "@/types/api";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -63,11 +64,12 @@ export default function EditAssetScreen() {
       updateField("manufacturer", data.manufacturer || "");
       updateField("status", status);
       updateField("location", data.location || "");
-      updateField("assignedUserId", data.assignedUserId ?? 0);
+      const assignedUserId = readAssignedUserId(data);
+      updateField("assignedUserId", assignedUserId);
       updateField(
         "assignedTo",
         data.assignedUser?.fullName ||
-        (data.assignedUserId ? `User #${data.assignedUserId}` : "")
+        (assignedUserId ? `User #${assignedUserId}` : "")
       );
       updateField("department", data.assignedUser?.department || data.department || "");
       updateField("purchaseDate", data.purchaseDate ? data.purchaseDate.split("T")[0] : "");

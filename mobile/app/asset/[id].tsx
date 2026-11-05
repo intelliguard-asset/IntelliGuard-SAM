@@ -3,6 +3,7 @@ import { DetailCards } from "@/components/asset-detail/DetailCards";
 import { QRCodeCard } from "@/components/asset-detail/QRCodeCard";
 import { StatusBanner } from "@/components/asset-detail/StatusBanner";
 import { fetchAssetBySerial } from "@/services/asset.service";
+import { readAssignedUserId } from "@/utils/assetAdapter";
 import { BackendAsset } from "@/types/api";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -25,7 +26,7 @@ export interface AssetDetailView {
 }
 
 function normalizeAssetDetail(data: BackendAsset): AssetDetailView {
-  const resolvedUserId = Number(data.assignedUserId) || 0;
+  const resolvedUserId = readAssignedUserId(data);
   const resolvedAssignedTo =
     data.assignedUser?.fullName ||
     (resolvedUserId ? `User #${resolvedUserId}` : "Unassigned");

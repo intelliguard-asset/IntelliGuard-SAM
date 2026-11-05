@@ -44,6 +44,16 @@ public static class DbSeeder
                 Email = "john.smith@company.com",
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword("Staff123!"),
                 Department = "IT"
+            },
+            new User
+            {
+                UserId = 4,
+                Username = "staff_bobm",
+                FullName = "Bob Marley",
+                Role = "Staff",
+                Email = "bob.marley@company.com",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Staff123!"),
+                Department = "Engineering"
             }
         };
 
@@ -56,19 +66,21 @@ public static class DbSeeder
             {
                 AssetId = 1001,
                 SerialNumber = "SN-2024-001",
-                ModelName = "MacBook Pro 16-inch",
+                ModelName = "HP EliteBook 8 G1i",
                 CurrentStatus = AssetStatus.Active,
                 AssignedUserId = 2,
-                PurchaseDate = new DateTime(2024, 2, 20, 0, 0, 0, DateTimeKind.Utc)
+                PurchaseDate = new DateTime(2025, 2, 20, 0, 0, 0, DateTimeKind.Utc),
+                WarrantyExpiry = new DateTime(2026, 2, 20, 0, 0, 0, DateTimeKind.Utc)
             },
             new Asset
             {
                 AssetId = 1002,
                 SerialNumber = "SN-2024-002",
                 ModelName = "Dell XPS 15",
-                CurrentStatus = AssetStatus.Stolen,
-                AssignedUserId = 3,
-                PurchaseDate = new DateTime(2024, 1, 15, 0, 0, 0, DateTimeKind.Utc)
+                CurrentStatus = AssetStatus.Active,
+                AssignedUserId = 4,
+                PurchaseDate = new DateTime(2024, 1, 15, 0, 0, 0, DateTimeKind.Utc),
+                WarrantyExpiry = new DateTime(2027, 1, 15, 0, 0, 0, DateTimeKind.Utc)
             }
         };
 
