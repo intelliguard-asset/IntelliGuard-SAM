@@ -1,5 +1,5 @@
 import * as ImagePicker from "expo-image-picker";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Keyboard, Alert } from "react-native";
 import { scanInvoiceImage } from "@/services/invoice.service";
 import { OcrResponse } from "@/types/api";
@@ -79,12 +79,12 @@ export const useAssetForm = (initialData?: Partial<AssetFormData>) => {
     }
   }, [initialData]);
 
-  const updateField = <K extends keyof AssetFormData>(
+  const updateField = useCallback(<K extends keyof AssetFormData>(
     field: K,
     value: AssetFormData[K]
   ) => {
     setForm((prev) => ({ ...prev, [field]: value }));
-  };
+  }, []);
 
   const triggerPicker = (type: "purchase" | "warranty") => {
     Keyboard.dismiss();
