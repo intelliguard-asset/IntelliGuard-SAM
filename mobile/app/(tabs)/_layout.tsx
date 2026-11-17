@@ -42,6 +42,16 @@ export default function TabLayout() {
             ),
           }}
         />
+
+        <Tabs.Screen
+          name="employeePage"
+          options={{
+            title: "Employees",
+            tabBarIcon: ({ color }) => (
+              <IconSymbol size={26} name="person.2.fill" color={color} />
+            ),
+          }}
+        />
       </Tabs>
     </View>
   );
