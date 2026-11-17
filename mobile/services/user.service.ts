@@ -1,4 +1,4 @@
-import { UserSummary } from "@/types/api";
+import { UserPayload, UserSummary } from "@/types/api";
 import { apiFetch } from "./api.client";
 
 /** In-memory cache store for employee directory summaries. */
@@ -17,6 +17,20 @@ function isCacheValid(): boolean {
 }
 
 /**
+ * Trims whitespace and converts blank optional fields to undefined
+ * so clean payloads are sent to the backend.
+ */
+function cleanUserPayload(payload: UserPayload): UserPayload {
+  return {
+    fullName: payload.fullName.trim(),
+    email: payload.email?.trim() || undefined,
+    role: payload.role?.trim() || undefined,
+    department: payload.department?.trim() || undefined,
+    location: payload.location?.trim() || undefined,
+  };
+}
+
+/**
  * Retrieves the organization's user directory.
  * Uses cached results if available and within TTL, unless `forceRefresh` is specified.
  */
@@ -29,6 +43,49 @@ export async function fetchUsers(forceRefresh = false): Promise<UserSummary[]> {
   cachedUsers = users;
   lastUserFetchTimestamp = Date.now();
   return users;
+}
+
+/**
+ * Retrieves a single employee record by their numeric ID.
+ */
+export async function fetchUserById(id: number | string): Promise<UserSummary> {
+  return apiFetch<UserSummary>(`/users/${id}`);
+}
+
+/**
+ * Creates a new employee record and invalidates the directory cache.
+ */
+export async function createUser(payload: UserPayload): Promise<UserSummary> {
+  const created = await apiFetch<UserSummary>("/users", {
+    method: "POST",
+    body: JSON.stringify(cleanUserPayload(payload)),
+  });
+  clearUserCache();
+  return created;
+}
+
+/**
+ * Updates an existing employee record and invalidates the directory cache.
+ */
+export async function updateUser(
+  id: number | string,
+  payload: UserPayload
+): Promise<UserSummary> {
+  const updated = await apiFetch<UserSummary>(`/users/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(cleanUserPayload(payload)),
+  });
+  clearUserCache();
+  return updated;
+}
+
+/**
+ * Deletes an employee record and invalidates the directory cache.
+ */
+export async function deleteUser(id: number | string): Promise<boolean> {
+  await apiFetch(`/users/${id}`, { method: "DELETE" });
+  clearUserCache();
+  return true;
 }
 
 /**
