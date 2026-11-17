@@ -62,7 +62,7 @@ async function resolveTargetId(asset: TargetAsset): Promise<number | string> {
 function resolveAssignedUserId(
   freshAsset: BackendAsset,
   propAsset: TargetAsset,
-  fallbackUserId: number
+  fallbackUserId: number,
 ): number {
   return (
     readAssignedUserId(freshAsset) ||
@@ -78,7 +78,7 @@ function resolveAssignedUserId(
 function buildActivePayload(
   freshAsset: BackendAsset,
   propAsset: TargetAsset,
-  assignedUserId: number
+  assignedUserId: number,
 ): AssetPayload {
   return {
     serialNumber: freshAsset.serialNumber || propAsset.serialNumber,
@@ -147,9 +147,10 @@ export const AssetActionDialogs = ({
       setSubmitting(true);
 
       const freshAsset: BackendAsset = await fetchAssetBySerial(
-        asset.serialNumber
+        asset.serialNumber,
       );
-      const targetId = freshAsset.id || freshAsset.assetId || asset.serialNumber;
+      const targetId =
+        freshAsset.id || freshAsset.assetId || asset.serialNumber;
 
       const currentStatus = (
         freshAsset.currentStatus ||
@@ -164,7 +165,7 @@ export const AssetActionDialogs = ({
         const currentUserId = resolveAssignedUserId(
           freshAsset,
           asset,
-          lastAssignedUserIdRef.current
+          lastAssignedUserIdRef.current,
         );
         if (currentUserId > 0) {
           lastAssignedUserIdRef.current = currentUserId;
@@ -176,13 +177,9 @@ export const AssetActionDialogs = ({
         const resolvedUserId = resolveAssignedUserId(
           freshAsset,
           asset,
-          lastAssignedUserIdRef.current
+          lastAssignedUserIdRef.current,
         );
-        const payload = buildActivePayload(
-          freshAsset,
-          asset,
-          resolvedUserId
-        );
+        const payload = buildActivePayload(freshAsset, asset, resolvedUserId);
 
         await updateAsset(targetId, payload);
       }

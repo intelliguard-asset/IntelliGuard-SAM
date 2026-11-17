@@ -23,7 +23,7 @@ export interface AssetPayload {
   modelName: string;
   manufacturer: string;
   location: string;
-  assignedUserId: number; 
+  assignedUserId: number;
   purchaseDate?: string | null;
   warrantyExpiry?: string | null;
   currentStatus?: AssetStatus;
@@ -32,6 +32,16 @@ export interface AssetPayload {
 export interface UserSummary {
   userId: number;
   fullName: string;
+  email?: string;
+  role?: string;
+  department?: string;
+  location?: string;
+}
+
+export interface UserPayload {
+  fullName: string;
+  email?: string;
+  role?: string;
   department?: string;
   location?: string;
 }
