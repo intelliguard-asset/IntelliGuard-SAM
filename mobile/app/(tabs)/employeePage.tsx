@@ -1,3 +1,5 @@
+import EmployeeList from "@/components/employee-list/EmployeeList";
+import EmployeeSearchBar from "@/components/employee-list/EmployeeSearchBar";
 import { fetchUsers } from "@/services/user.service";
 import { UserSummary } from "@/types/api";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -9,21 +11,9 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import {
-  Avatar,
-  Button,
-  Card,
-  Chip,
-  IconButton,
-  Searchbar,
-  Text,
-  useTheme,
-} from "react-native-paper";
+import { Button, Text, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-/**
- * Checks whether an employee matches the active search query and department filter.
- */
 function matchesSearchAndFilter(
   employee: UserSummary,
   normalizedQuery: string,
@@ -46,20 +36,6 @@ function matchesSearchAndFilter(
   return Boolean(matchesSearch && matchesDepartment);
 }
 
-/**
- * Generates up to 2 uppercase initials from an employee's full name.
- */
-function getInitials(name?: string): string {
-  if (!name) return "?";
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-/**
- * Employee directory screen with live search, department filtering,
- * pull-to-refresh, and quick navigation to add, view, or edit records.
- */
 export default function EmployeeListScreen() {
   const theme = useTheme();
   const router = useRouter();
@@ -95,7 +71,6 @@ export default function EmployeeListScreen() {
     []
   );
 
-  // Force refresh on focus so edits/additions from sub-screens appear immediately
   useFocusEffect(
     useCallback(() => {
       const isInitial = !hasLoadedRef.current;
@@ -109,7 +84,6 @@ export default function EmployeeListScreen() {
     loadEmployees(false, true);
   }, [loadEmployees]);
 
-  // Build unique department filter options dynamically from loaded employees
   const departments = useMemo(() => {
     const unique = new Set<string>();
     employees.forEach((emp) => {
@@ -180,36 +154,14 @@ export default function EmployeeListScreen() {
               </Button>
             </View>
 
-            {/* Search Input */}
-            <Searchbar
-              placeholder="Search name, role, department, location..."
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              style={[
-                styles.searchBar,
-                { backgroundColor: theme.colors.elevation.level2 },
-              ]}
+            {/* Search & Department Filters */}
+            <EmployeeSearchBar
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              departments={departments}
+              departmentFilter={departmentFilter}
+              setDepartmentFilter={setDepartmentFilter}
             />
-
-            {/* Department Filter Chips */}
-            {departments.length > 1 && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chipRow}
-              >
-                {departments.map((dept) => (
-                  <Chip
-                    key={dept}
-                    selected={departmentFilter === dept}
-                    onPress={() => setDepartmentFilter(dept)}
-                    style={styles.chip}
-                  >
-                    {dept}
-                  </Chip>
-                ))}
-              </ScrollView>
-            )}
 
             {/* Content States */}
             {loading && !refreshing ? (
@@ -230,110 +182,11 @@ export default function EmployeeListScreen() {
                   Retry
                 </Button>
               </View>
-            ) : filteredEmployees.length === 0 ? (
-              <Card
-                mode="outlined"
-                style={[
-                  styles.emptyCard,
-                  { backgroundColor: theme.colors.surface },
-                ]}
-              >
-                <Card.Content style={styles.emptyContent}>
-                  <Text
-                    variant="titleMedium"
-                    style={{ color: theme.colors.onSurface, marginBottom: 4 }}
-                  >
-                    No employees found
-                  </Text>
-                  <Text
-                    variant="bodyMedium"
-                    style={{
-                      color: theme.colors.onSurfaceVariant,
-                      textAlign: "center",
-                    }}
-                  >
-                    Try adjusting your search or add a new employee to the
-                    directory.
-                  </Text>
-                </Card.Content>
-              </Card>
             ) : (
-              <View style={styles.listContainer}>
-                {filteredEmployees.map((employee) => (
-                  <Card
-                    key={employee.userId}
-                    mode="outlined"
-                    onPress={() => navigateToEmployee(employee.userId)}
-                    style={[
-                      styles.card,
-                      {
-                        backgroundColor: theme.colors.surface,
-                        borderColor: theme.colors.outlineVariant,
-                      },
-                    ]}
-                  >
-                    <Card.Content style={styles.cardContent}>
-                      <Avatar.Text
-                        size={44}
-                        label={getInitials(employee.fullName)}
-                        style={{ backgroundColor: theme.colors.primaryContainer }}
-                        color={theme.colors.onPrimaryContainer}
-                      />
-
-                      <View style={styles.cardInfo}>
-                        <View style={styles.nameRow}>
-                          <Text
-                            variant="titleMedium"
-                            numberOfLines={1}
-                            style={[
-                              styles.employeeName,
-                              { color: theme.colors.onSurface },
-                            ]}
-                          >
-                            {employee.fullName}
-                          </Text>
-                          <Text
-                            variant="labelSmall"
-                            style={{ color: theme.colors.onSurfaceVariant }}
-                          >
-                            ID #{employee.userId}
-                          </Text>
-                        </View>
-
-                        <Text
-                          variant="bodyMedium"
-                          numberOfLines={1}
-                          style={{ color: theme.colors.onSurfaceVariant }}
-                        >
-                          {[employee.role, employee.department]
-                            .filter(Boolean)
-                            .join(" • ") || "No department assigned"}
-                        </Text>
-
-                        {employee.location ? (
-                          <Text
-                            variant="bodySmall"
-                            numberOfLines={1}
-                            style={{
-                              color: theme.colors.onSurfaceVariant,
-                              marginTop: 2,
-                            }}
-                          >
-                            Location: {employee.location}
-                          </Text>
-                        ) : null}
-                      </View>
-
-                      <IconButton
-                        icon="chevron-right"
-                        size={22}
-                        iconColor={theme.colors.onSurfaceVariant}
-                        onPress={() => navigateToEmployee(employee.userId)}
-                      />
-                    </Card.Content>
-                  </Card>
-                ))}
-              </View>
+              <EmployeeList
+                employees={filteredEmployees}
+                onEmployeePress={navigateToEmployee}
+              />
             )}
           </View>
         </View>
@@ -363,50 +216,6 @@ const styles = StyleSheet.create({
   },
   title: { fontWeight: "bold" },
   addButton: { borderRadius: 8 },
-  searchBar: {
-    borderRadius: 10,
-    marginBottom: 12,
-  },
-  chipRow: {
-    flexDirection: "row",
-    gap: 8,
-    paddingBottom: 14,
-  },
-  chip: {
-    borderRadius: 8,
-  },
   loader: { marginTop: 40 },
   errorContainer: { marginTop: 40, alignItems: "center" },
-  emptyCard: {
-    marginTop: 16,
-    borderRadius: 12,
-  },
-  emptyContent: {
-    alignItems: "center",
-    paddingVertical: 28,
-  },
-  listContainer: {
-    gap: 12,
-  },
-  card: {
-    borderRadius: 12,
-  },
-  cardContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  cardInfo: {
-    flex: 1,
-  },
-  nameRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-  },
-  employeeName: {
-    fontWeight: "600",
-    flex: 1,
-  },
 });
