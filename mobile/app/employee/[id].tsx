@@ -1,9 +1,10 @@
 import { EmployeeActionDialogs } from "@/components/employee-detail/EmployeeActionDialogs";
 import { EmployeeDetailCards } from "@/components/employee-detail/EmployeeDetailCards";
+import { getCurrentUser } from "@/services/api.client";
 import { fetchAssets } from "@/services/asset.service";
 import { fetchUserById } from "@/services/user.service";
 import { UserSummary } from "@/types/api";
-import { normalizeAsset, NormalizedAsset } from "@/utils/assetAdapter";
+import { normalizeAsset, NormalizedAsset, readAssignedUserId } from "@/utils/assetAdapter";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
@@ -41,13 +42,10 @@ export default function EmployeeInfoScreen() {
 
         setEmployee(userData);
 
-        const normalized = allAssets.map(normalizeAsset);
-        const userAssets = normalized.filter(
-          (asset) =>
-            Boolean(userData.fullName) &&
-            asset.assignedTo?.trim().toLowerCase() ===
-              userData.fullName.trim().toLowerCase()
-        );
+        const targetUserId = Number(employeeId);
+        const userAssets = allAssets
+          .filter((asset) => readAssignedUserId(asset) === targetUserId)
+          .map(normalizeAsset);
         setAssignedAssets(userAssets);
       } catch (err) {
         console.error("Failed to load employee details:", err);
@@ -150,15 +148,17 @@ export default function EmployeeInfoScreen() {
           >
             Edit
           </Button>
-          <Button
-            mode="outlined"
-            icon="delete"
-            textColor={theme.colors.error}
-            style={{ borderColor: theme.colors.error }}
-            onPress={() => setDeleteVisible(true)}
-          >
-            Delete
-          </Button>
+          {getCurrentUser()?.role === "Administrator" && (
+            <Button
+              mode="outlined"
+              icon="delete"
+              textColor={theme.colors.error}
+              style={{ borderColor: theme.colors.error }}
+              onPress={() => setDeleteVisible(true)}
+            >
+              Delete
+            </Button>
+          )}
         </View>
 
         <EmployeeDetailCards

@@ -4,7 +4,7 @@ import {
   markAssetStolen,
   updateAsset,
 } from "@/services/asset.service";
-import { readAssignedUserId } from "@/utils/assetAdapter";
+import { readAssignedUserId, resolveAssetStatusKind } from "@/utils/assetAdapter";
 import { AssetPayload, BackendAsset } from "@/types/api";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
@@ -152,15 +152,10 @@ export const AssetActionDialogs = ({
       const targetId =
         freshAsset.id || freshAsset.assetId || asset.serialNumber;
 
-      const currentStatus = (
-        freshAsset.currentStatus ||
-        freshAsset.status ||
-        asset.status ||
-        ""
-      ).toLowerCase();
-      const isCurrentlyActive = currentStatus === "active";
+      const currentStatus = freshAsset.currentStatus || freshAsset.status || asset.status;
+      const isCurrentlyStolen = resolveAssetStatusKind(currentStatus) === "stolen";
 
-      if (isCurrentlyActive) {
+      if (!isCurrentlyStolen) {
         // Cache active user ID before reporting stolen
         const currentUserId = resolveAssignedUserId(
           freshAsset,
@@ -196,7 +191,7 @@ export const AssetActionDialogs = ({
     }
   };
 
-  const isMarkingStolen = (asset.status || "").toLowerCase() === "active";
+  const isMarkingStolen = resolveAssetStatusKind(asset.status) !== "stolen";
 
   return (
     <Portal>

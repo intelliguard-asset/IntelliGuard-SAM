@@ -1,3 +1,4 @@
+import { AssetStatusKind, resolveAssetStatusKind } from "@/utils/assetAdapter";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import {
@@ -29,10 +30,10 @@ interface BannerThemeConfig {
  * Returns color palettes, icons, and button actions corresponding to the asset status.
  */
 function getStatusThemeConfig(
-  isStatusActive: boolean,
+  kind: AssetStatusKind,
   isDark: boolean
 ): BannerThemeConfig {
-  if (isStatusActive) {
+  if (kind === "active") {
     return {
       backgroundColor: isDark ? "rgba(34, 197, 94, 0.16)" : "#dcfce7",
       borderColor: isDark ? "rgba(34, 197, 94, 0.3)" : "#86efac",
@@ -43,6 +44,20 @@ function getStatusThemeConfig(
       buttonText: "Report Stolen",
       buttonIcon: "shield-alert",
       statusLabel: "Active",
+    };
+  }
+
+  if (kind === "maintenance") {
+    return {
+      backgroundColor: isDark ? "rgba(245, 158, 11, 0.16)" : "#fef3c7",
+      borderColor: isDark ? "rgba(245, 158, 11, 0.35)" : "#fcd34d",
+      iconName: "wrench",
+      iconColor: "#f59e0b",
+      labelColor: isDark ? "#fcd34d" : "#b45309",
+      buttonColor: "#dc2626",
+      buttonText: "Report Stolen",
+      buttonIcon: "shield-alert",
+      statusLabel: "Maintenance",
     };
   }
 
@@ -61,13 +76,13 @@ function getStatusThemeConfig(
 
 /**
  * Prominent status alert banner indicating whether a device is currently
- * active or reported stolen, with a direct action toggle button.
+ * active, in maintenance, or reported stolen, with a direct action toggle button.
  */
 export const StatusBanner = ({ status, onStatusChange }: StatusBannerProps) => {
   const theme = useTheme();
 
-  const isStatusActive = (status || "").trim().toLowerCase() === "active";
-  const config = getStatusThemeConfig(isStatusActive, theme.dark);
+  const kind = resolveAssetStatusKind(status);
+  const config = getStatusThemeConfig(kind, theme.dark);
 
   return (
     <Surface

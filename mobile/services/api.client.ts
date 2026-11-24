@@ -1,15 +1,36 @@
 import { ENV } from "@/config/env";
+import type { UserSummary } from "@/types/api";
 
 /**
- * In-memory bearer token storage for authenticated API communication.
+ * In-memory bearer token & current user storage for authenticated API communication.
  */
 let authToken: string | null = null;
+let currentUser: UserSummary | null = null;
+let unauthorizedHandler: (() => void) | null = null;
 
 export const setAuthToken = (token: string | null): void => {
   authToken = token;
+  if (!token) {
+    currentUser = null;
+  }
 };
 
 export const getAuthToken = (): string | null => authToken;
+
+export const setCurrentUser = (user: UserSummary | null): void => {
+  currentUser = user;
+};
+
+export const getCurrentUser = (): UserSummary | null => currentUser;
+
+export const registerUnauthorizedHandler = (handler: (() => void) | null): void => {
+  unauthorizedHandler = handler;
+};
+
+export const notifyUnauthorized = (): void => {
+  setAuthToken(null);
+  unauthorizedHandler?.();
+};
 
 /**
  * Standardized HTTP error class encapsulating server status codes and payload messages.
@@ -133,6 +154,9 @@ export async function apiFetch<T>(
   }
 
   if (!response.ok) {
+    if (response.status === 401 && requiresAuth) {
+      notifyUnauthorized();
+    }
     const message = await extractErrorMessage(response);
     throw new ApiError(message, response.status);
   }

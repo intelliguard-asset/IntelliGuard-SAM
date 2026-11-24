@@ -1,7 +1,8 @@
 import { AssetFormData } from "@/hooks/useAssetForm";
+import { resolveAssetStatusKind } from "@/utils/assetAdapter";
 import React from "react";
 import { StyleSheet } from "react-native";
-import { Card, Text, TextInput } from "react-native-paper";
+import { Card, SegmentedButtons, Text, TextInput, useTheme } from "react-native-paper";
 
 interface BasicInfoSectionProps {
   form: Partial<AssetFormData>;
@@ -21,6 +22,9 @@ export const BasicInfoSection = ({
   updateField,
   isEdit = false,
 }: BasicInfoSectionProps) => {
+  const theme = useTheme();
+  const isStolen = resolveAssetStatusKind(form.status) === "stolen";
+
   return (
     <Card style={styles.card} elevation={1}>
       <Card.Content>
@@ -61,16 +65,36 @@ export const BasicInfoSection = ({
           style={styles.input}
         />
 
-        {/* Status is managed exclusively via workflow transitions, so direct editing is disabled */}
-        <TextInput
-          label="Status"
-          value={form.status || "Active"}
-          mode="outlined"
-          editable={false}
-          disabled
-          right={<TextInput.Icon icon="lock-outline" />}
-          style={styles.statusInput}
-        />
+        {/* Stolen status is managed via security dialogs; Active and Maintenance are selectable here */}
+        {isStolen ? (
+          <TextInput
+            label="Status"
+            value="Stolen"
+            mode="outlined"
+            editable={false}
+            disabled
+            right={<TextInput.Icon icon="lock-outline" />}
+            style={styles.statusInput}
+          />
+        ) : (
+          <>
+            <Text
+              variant="labelMedium"
+              style={[styles.statusLabel, { color: theme.colors.onSurfaceVariant }]}
+            >
+              Status
+            </Text>
+            <SegmentedButtons
+              value={form.status === "Maintenance" ? "Maintenance" : "Active"}
+              onValueChange={(value) => updateField("status", value)}
+              buttons={[
+                { value: "Active", label: "Active", icon: "shield-check" },
+                { value: "Maintenance", label: "Maintenance", icon: "wrench" },
+              ]}
+              style={styles.statusInput}
+            />
+          </>
+        )}
       </Card.Content>
     </Card>
   );
@@ -87,6 +111,9 @@ const styles = StyleSheet.create({
   },
   input: {
     marginBottom: 12,
+  },
+  statusLabel: {
+    marginBottom: 6,
   },
   statusInput: {
     marginBottom: 4,

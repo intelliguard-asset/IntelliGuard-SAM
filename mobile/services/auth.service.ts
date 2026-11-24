@@ -1,8 +1,11 @@
-import { apiFetch, setAuthToken } from "./api.client";
+import type { UserSummary } from "@/types/api";
+import { apiFetch, setAuthToken, setCurrentUser } from "./api.client";
+import { clearUserCache } from "./user.service";
 
 interface LoginResponse {
   token?: string;
   accessToken?: string;
+  user?: UserSummary;
 }
 
 /**
@@ -39,12 +42,14 @@ export async function login(username: string, password: string): Promise<string>
   }
 
   setAuthToken(token);
+  setCurrentUser(typeof data === "object" && data?.user ? data.user : null);
   return token;
 }
 
 /**
- * Destroys the active session by clearing in-memory authentication tokens.
+ * Destroys the active session by clearing in-memory authentication tokens and cached user data.
  */
 export async function logout(): Promise<void> {
   setAuthToken(null);
+  clearUserCache();
 }

@@ -3,7 +3,7 @@ import { BasicInfoSection } from "@/components/asset-list/form-sections/BasicInf
 import { WarrantySection } from "@/components/asset-list/form-sections/WarrantySection";
 import { useAssetForm } from "@/hooks/useAssetForm";
 import { fetchAssetBySerial, updateAsset } from "@/services/asset.service";
-import { readAssignedUserId } from "@/utils/assetAdapter";
+import { readAssignedUserId, sanitizeDate } from "@/utils/assetAdapter";
 import { AssetPayload, AssetStatus } from "@/types/api";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -113,13 +113,6 @@ export default function EditAssetScreen() {
     try {
       setSubmitting(true);
 
-      const cleanDate = (date?: string | null): string | null => {
-        if (!date || date.trim() === "" || date.toLowerCase() === "yyyy-mm-dd") {
-          return null;
-        }
-        return date.trim();
-      };
-
       const finalSerial = form.serialNumber.trim();
 
       const statusToSend =
@@ -133,8 +126,8 @@ export default function EditAssetScreen() {
         manufacturer: form.manufacturer?.trim() || "Unknown",
         location: form.location?.trim() || "",
         assignedUserId: Number(form.assignedUserId) || 0,
-        purchaseDate: cleanDate(form.purchaseDate),
-        warrantyExpiry: cleanDate(form.warrantyDate),
+        purchaseDate: sanitizeDate(form.purchaseDate),
+        warrantyExpiry: sanitizeDate(form.warrantyDate),
         currentStatus: statusToSend,
       };
 

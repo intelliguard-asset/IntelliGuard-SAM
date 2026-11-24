@@ -4,6 +4,7 @@ import { Keyboard, Alert } from "react-native";
 import { scanInvoiceImage } from "@/services/invoice.service";
 import { OcrResponse } from "@/types/api";
 import { ApiError } from "@/services/api.client";
+import { sanitizeDate } from "@/utils/assetAdapter";
 
 export interface AssetFormData {
   serialNumber: string;
@@ -143,15 +144,17 @@ export const useAssetForm = (initialData?: Partial<AssetFormData>) => {
 
       const extractedSerial = serialMatch ? serialMatch[1].trim() : null;
       const extractedModel = modelMatch ? modelMatch[1].split("\n")[0].trim() : null;
-      const explicitWarranty = warrantyMatch ? warrantyMatch[1].split("\n")[0].trim() : null;
-      const computedWarranty = explicitWarranty || calculateDefaultWarranty(result.invoiceDate);
+      const rawWarranty = warrantyMatch ? warrantyMatch[1].split("\n")[0].trim() : null;
+      const explicitWarranty = sanitizeDate(rawWarranty);
+      const parsedPurchaseDate = sanitizeDate(result.invoiceDate);
+      const computedWarranty = explicitWarranty || calculateDefaultWarranty(parsedPurchaseDate);
 
       setForm((prev) => ({
         ...prev,
         serialNumber: extractedSerial || prev.serialNumber,
         model: extractedModel || prev.model,
         manufacturer: result.vendorName || prev.manufacturer,
-        purchaseDate: result.invoiceDate || prev.purchaseDate,
+        purchaseDate: parsedPurchaseDate || prev.purchaseDate,
         warrantyDate: computedWarranty || prev.warrantyDate,
       }));
     } catch (err: unknown) {

@@ -1,8 +1,8 @@
 import { Platform } from "react-native";
 import { File } from "expo-file-system";
 import { ENV } from "@/config/env";
-import { getAuthToken, ApiError } from "./api.client";
-import { OcrResponse } from "../types/api";
+import { getAuthToken, notifyUnauthorized, ApiError } from "./api.client";
+import type { OcrResponse } from "../types/api";
 
 export async function scanInvoiceImage(imageUri: string): Promise<OcrResponse> {
   const token = getAuthToken();
@@ -30,6 +30,9 @@ export async function scanInvoiceImage(imageUri: string): Promise<OcrResponse> {
   });
 
   if (!response.ok) {
+    if (response.status === 401) {
+      notifyUnauthorized();
+    }
     const errorBody = await response.json().catch(() => null);
     throw new ApiError(
       errorBody?.message || `Upload failed with status ${response.status}`,

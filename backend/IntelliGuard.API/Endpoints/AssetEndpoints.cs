@@ -1,7 +1,11 @@
 using System.Security.Claims;
+using System.Text.Json;
 using IntelliGuard.API.Data;
+using IntelliGuard.API.Extensions;
 using IntelliGuard.API.Models;
+using Microsoft.AspNetCore.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace IntelliGuard.API.Endpoints;
 
@@ -97,8 +101,8 @@ public static class AssetEndpoints
                 CurrentStatus = status,
                 AssignedUserId = assignedUserId,
                 PurchaseDate = AsUtc(request.PurchaseDate ?? DateTime.UtcNow),
-                Manufacturer = BlankToNull(request.Manufacturer),
-                Location = BlankToNull(request.Location),
+                Manufacturer = EndpointHelpers.BlankToNull(request.Manufacturer),
+                Location = EndpointHelpers.BlankToNull(request.Location),
                 WarrantyExpiry = request.WarrantyExpiry is DateTime warranty ? AsUtc(warranty) : null
             };
 
@@ -137,8 +141,16 @@ public static class AssetEndpoints
         })
         .WithName("CreateAsset");
 
-        group.MapPut("/{id}", async (int id, UpdateAssetRequest request, ApplicationDbContext db, CancellationToken cancellationToken) =>
+        group.MapPut("/{id}", async (
+            int id,
+            JsonElement rawPayload,
+            IOptions<JsonOptions> jsonOptions,
+            ApplicationDbContext db,
+            CancellationToken cancellationToken) =>
         {
+            var request = rawPayload.Deserialize<UpdateAssetRequest>(jsonOptions.Value.SerializerOptions)
+                ?? throw new JsonException();
+
             var asset = await db.Assets.FindAsync([id], cancellationToken);
             if (asset == null)
                 return Results.NotFound(new { message = "Asset not found" });
@@ -186,7 +198,7 @@ public static class AssetEndpoints
 
             if (request.Manufacturer != null)
             {
-                var manufacturer = BlankToNull(request.Manufacturer);
+                var manufacturer = EndpointHelpers.BlankToNull(request.Manufacturer);
                 if (asset.Manufacturer != manufacturer)
                 {
                     changes.Add($"Manufacturer: {asset.Manufacturer} -> {manufacturer}");
@@ -196,7 +208,7 @@ public static class AssetEndpoints
 
             if (request.Location != null)
             {
-                var location = BlankToNull(request.Location);
+                var location = EndpointHelpers.BlankToNull(request.Location);
                 if (asset.Location != location)
                 {
                     changes.Add($"Location: {asset.Location} -> {location}");
@@ -222,6 +234,11 @@ public static class AssetEndpoints
                     changes.Add($"WarrantyExpiry: {asset.WarrantyExpiry:o} -> {utc:o}");
                     asset.WarrantyExpiry = utc;
                 }
+            }
+            else if (EndpointHelpers.HasProperty(rawPayload, "warrantyExpiry") && asset.WarrantyExpiry != null)
+            {
+                changes.Add($"WarrantyExpiry: {asset.WarrantyExpiry:o} -> none");
+                asset.WarrantyExpiry = null;
             }
 
             await db.SaveChangesAsync(cancellationToken);
@@ -379,12 +396,6 @@ public static class AssetEndpoints
     }
 
     private static DateTime AsUtc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
-
-    private static string? BlankToNull(string? value)
-    {
-        var trimmed = value?.Trim();
-        return string.IsNullOrEmpty(trimmed) ? null : trimmed;
-    }
 }
 
 public record CreateAssetRequest(
