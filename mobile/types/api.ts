@@ -31,6 +31,7 @@ export interface AssetPayload {
 
 export interface UserSummary {
   userId: number;
+  username?: string;
   fullName: string;
   email?: string;
   role?: string;
@@ -40,10 +41,10 @@ export interface UserSummary {
 
 export interface UserPayload {
   fullName: string;
-  email?: string;
-  role?: string;
-  department?: string;
-  location?: string;
+  email?: string | null;
+  role?: string | null;
+  department?: string | null;
+  location?: string | null;
 }
 
 // Invoice & OCR Types

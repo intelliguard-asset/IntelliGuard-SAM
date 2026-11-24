@@ -5,6 +5,7 @@ import { WarrantySection } from "@/components/asset-list/form-sections/WarrantyS
 import { useAssetForm } from "@/hooks/useAssetForm";
 import { createAsset } from "@/services/asset.service";
 import { AssetPayload, AssetStatus } from "@/types/api";
+import { sanitizeDate } from "@/utils/assetAdapter";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
 import {
@@ -52,21 +53,6 @@ export default function AddAssetScreen() {
   const handleCreate = async () => {
     try {
       setSubmitting(true);
-
-      const sanitizeDate = (date?: string | null): string | null => {
-        if (!date) return null;
-        const trimmed = date.trim();
-        if (trimmed === "" || trimmed.toLowerCase() === "yyyy-mm-dd") {
-          return null;
-        }
-
-        const parsed = new Date(trimmed);
-        if (isNaN(parsed.getTime())) {
-          return null;
-        }
-
-        return parsed.toISOString().split("T")[0];
-      };
 
       const assignedId = Number(form.assignedUserId);
 

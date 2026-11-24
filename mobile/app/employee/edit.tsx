@@ -86,10 +86,10 @@ export default function EditEmployeeScreen() {
 
       const payload: UserPayload = {
         fullName: fullName.trim(),
-        email: email.trim() || undefined,
-        role: role.trim() || undefined,
-        department: department.trim() || undefined,
-        location: location.trim() || undefined,
+        email: email.trim() || null,
+        role: role.trim() || null,
+        department: department.trim() || null,
+        location: location.trim() || null,
       };
 
       await updateUser(employeeId, payload);

@@ -7,8 +7,9 @@ public class User
     public required string Username { get; set; }
     public required string PasswordHash { get; set; }
     public required string Role { get; set; }
-    public required string Email { get; set; }
+    public string? Email { get; set; }
     public string? Department { get; set; }
+    public string? Location { get; set; }
 
     public ICollection<Asset> Assets { get; set; } = new List<Asset>();
     public ICollection<Invoice> Invoices { get; set; } = new List<Invoice>();

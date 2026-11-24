@@ -274,7 +274,175 @@ public class ApiStabilityTests : IClassFixture<ApiFactory>
         Assert.Contains(users.EnumerateArray(), user =>
             user.GetProperty("fullName").GetString() == "John Doe"
             && user.GetProperty("department").GetString() == "Operations"
+            && user.GetProperty("email").GetString() == "john.doe@company.com"
+            && user.GetProperty("role").GetString() == "Staff"
+            && user.TryGetProperty("location", out _)
             && user.GetProperty("userId").GetInt32() == 2);
+    }
+
+    [Fact]
+    public async Task GetUserById_Existing_ReturnsUser()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var response = await SendAsync(HttpMethod.Get, "/api/users/2", token);
+        var user = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(2, user.GetProperty("userId").GetInt32());
+        Assert.Equal("John Doe", user.GetProperty("fullName").GetString());
+        Assert.Equal("john.doe@company.com", user.GetProperty("email").GetString());
+        Assert.Equal("Staff", user.GetProperty("role").GetString());
+        Assert.Equal("Operations", user.GetProperty("department").GetString());
+    }
+
+    [Fact]
+    public async Task GetUserById_Missing_ReturnsNotFound()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var response = await SendAsync(HttpMethod.Get, "/api/users/99999", token);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateUser_ValidPayload_ReturnsCreated()
+    {
+        var token = await LoginTokenAsync("admin_01", "Admin123!");
+
+        var response = await SendJsonAsync(HttpMethod.Post, "/api/users", token, new
+        {
+            fullName = "Jordan Taylor",
+            email = "jordan.taylor@company.com",
+            role = "Systems Analyst",
+            department = "IT Operations",
+            location = "Building A - Floor 2"
+        });
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var userId = body.GetProperty("userId").GetInt32();
+        Assert.True(userId > 0);
+        Assert.Equal("Jordan Taylor", body.GetProperty("fullName").GetString());
+        Assert.Equal("jordan.taylor@company.com", body.GetProperty("email").GetString());
+        Assert.Equal("Systems Analyst", body.GetProperty("role").GetString());
+        Assert.Equal("IT Operations", body.GetProperty("department").GetString());
+        Assert.Equal("Building A - Floor 2", body.GetProperty("location").GetString());
+
+        var fetched = await SendAsync(HttpMethod.Get, $"/api/users/{userId}", token);
+        Assert.Equal(HttpStatusCode.OK, fetched.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateUser_BlankEmail_AllowsMultipleUsers()
+    {
+        var token = await LoginTokenAsync("admin_01", "Admin123!");
+
+        var first = await SendJsonAsync(HttpMethod.Post, "/api/users", token, new
+        {
+            fullName = "No Email One",
+            department = "Ops"
+        });
+        var second = await SendJsonAsync(HttpMethod.Post, "/api/users", token, new
+        {
+            fullName = "No Email Two",
+            department = "Ops"
+        });
+
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateUser_MissingFullName_ReturnsBadRequest()
+    {
+        var token = await LoginTokenAsync("admin_01", "Admin123!");
+
+        var response = await SendJsonAsync(HttpMethod.Post, "/api/users", token, new
+        {
+            fullName = "   ",
+            department = "IT"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateUser_DuplicateEmail_ReturnsConflict()
+    {
+        var token = await LoginTokenAsync("admin_01", "Admin123!");
+
+        var response = await SendJsonAsync(HttpMethod.Post, "/api/users", token, new
+        {
+            fullName = "Duplicate Email",
+            email = "john.doe@company.com"
+        });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateUser_ValidPayload_UpdatesFields()
+    {
+        var token = await LoginTokenAsync("admin_01", "Admin123!");
+        var create = await SendJsonAsync(HttpMethod.Post, "/api/users", token, new
+        {
+            fullName = "Before Name",
+            email = "before.user@company.com",
+            role = "Staff",
+            department = "IT",
+            location = "Room 1"
+        });
+        var created = await create.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        var userId = created.GetProperty("userId").GetInt32();
+
+        var update = await SendJsonAsync(HttpMethod.Put, $"/api/users/{userId}", token, new
+        {
+            fullName = "After Name",
+            email = "after.user@company.com",
+            role = "Lead",
+            department = "Security",
+            location = "Room 2"
+        });
+        var updated = await update.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        Assert.Equal("After Name", updated.GetProperty("fullName").GetString());
+        Assert.Equal("after.user@company.com", updated.GetProperty("email").GetString());
+        Assert.Equal("Lead", updated.GetProperty("role").GetString());
+        Assert.Equal("Security", updated.GetProperty("department").GetString());
+        Assert.Equal("Room 2", updated.GetProperty("location").GetString());
+    }
+
+    [Fact]
+    public async Task DeleteUser_AsStaff_ReturnsForbidden()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var response = await SendAsync(HttpMethod.Delete, "/api/users/3", token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteUser_AsAdmin_ReturnsNoContent()
+    {
+        var token = await LoginTokenAsync("admin_01", "Admin123!");
+        var create = await SendJsonAsync(HttpMethod.Post, "/api/users", token, new
+        {
+            fullName = "Temp Employee",
+            email = "temp.employee@company.com"
+        });
+        var created = await create.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        var userId = created.GetProperty("userId").GetInt32();
+
+        var response = await SendAsync(HttpMethod.Delete, $"/api/users/{userId}", token);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        var gone = await SendAsync(HttpMethod.Get, $"/api/users/{userId}", token);
+        Assert.Equal(HttpStatusCode.NotFound, gone.StatusCode);
     }
 
     [Fact]
@@ -383,6 +551,52 @@ public class ApiStabilityTests : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(JsonValueKind.Null, body.GetProperty("assignedUserId").ValueKind);
+    }
+
+    [Fact]
+    public async Task UpdateAsset_ExplicitNullWarrantyExpiry_ClearsWarrantyExpiry()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+        var create = await SendJsonAsync(HttpMethod.Post, "/api/assets", token, new
+        {
+            serialNumber = "SN-CLEAR-WARRANTY",
+            modelName = "Test Laptop",
+            warrantyExpiry = "2027-06-01"
+        });
+        var created = await create.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        var id = created.GetProperty("assetId").GetInt32();
+
+        var update = await SendJsonAsync(HttpMethod.Put, $"/api/assets/{id}", token, new
+        {
+            warrantyExpiry = (string?)null
+        });
+        var updated = await update.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        Assert.Equal(JsonValueKind.Null, updated.GetProperty("warrantyExpiry").ValueKind);
+    }
+
+    [Fact]
+    public async Task UpdateAsset_OmittedWarrantyExpiry_PreservesWarrantyExpiry()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+        var create = await SendJsonAsync(HttpMethod.Post, "/api/assets", token, new
+        {
+            serialNumber = "SN-KEEP-WARRANTY",
+            modelName = "Test Laptop",
+            warrantyExpiry = "2027-06-01"
+        });
+        var created = await create.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        var id = created.GetProperty("assetId").GetInt32();
+
+        var update = await SendJsonAsync(HttpMethod.Put, $"/api/assets/{id}", token, new
+        {
+            location = "Room 101"
+        });
+        var updated = await update.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        Assert.StartsWith("2027-06-01", updated.GetProperty("warrantyExpiry").GetString());
     }
 
     [Fact]

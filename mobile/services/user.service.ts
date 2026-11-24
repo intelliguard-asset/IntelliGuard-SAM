@@ -1,4 +1,4 @@
-import { UserPayload, UserSummary } from "@/types/api";
+import type { UserPayload, UserSummary } from "@/types/api";
 import { apiFetch } from "./api.client";
 
 /** In-memory cache store for employee directory summaries. */
@@ -17,16 +17,17 @@ function isCacheValid(): boolean {
 }
 
 /**
- * Trims whitespace and converts blank optional fields to undefined
- * so clean payloads are sent to the backend.
+ * Trims whitespace and normalizes blank optional fields (`undefined` on create, `null` on update
+ * so cleared values overwrite existing backend fields).
  */
-function cleanUserPayload(payload: UserPayload): UserPayload {
+function cleanUserPayload(payload: UserPayload, emptyAsNull = false): UserPayload {
+  const emptyValue = emptyAsNull ? null : undefined;
   return {
     fullName: payload.fullName.trim(),
-    email: payload.email?.trim() || undefined,
-    role: payload.role?.trim() || undefined,
-    department: payload.department?.trim() || undefined,
-    location: payload.location?.trim() || undefined,
+    email: payload.email?.trim() || emptyValue,
+    role: payload.role?.trim() || emptyValue,
+    department: payload.department?.trim() || emptyValue,
+    location: payload.location?.trim() || emptyValue,
   };
 }
 
@@ -73,7 +74,7 @@ export async function updateUser(
 ): Promise<UserSummary> {
   const updated = await apiFetch<UserSummary>(`/users/${id}`, {
     method: "PUT",
-    body: JSON.stringify(cleanUserPayload(payload)),
+    body: JSON.stringify(cleanUserPayload(payload, true)),
   });
   clearUserCache();
   return updated;

@@ -2,6 +2,7 @@ import { AssetActionDialogs } from "@/components/asset-detail/AssetActionDialogs
 import { DetailCards } from "@/components/asset-detail/DetailCards";
 import { QRCodeCard } from "@/components/asset-detail/QRCodeCard";
 import { StatusBanner } from "@/components/asset-detail/StatusBanner";
+import { getCurrentUser } from "@/services/api.client";
 import { fetchAssetBySerial } from "@/services/asset.service";
 import { readAssignedUserId } from "@/utils/assetAdapter";
 import { BackendAsset } from "@/types/api";
@@ -174,15 +175,17 @@ export default function AssetInfoScreen() {
           >
             Edit
           </Button>
-          <Button
-            mode="outlined"
-            icon="delete"
-            textColor={theme.colors.error}
-            style={{ borderColor: theme.colors.error }}
-            onPress={() => setDeleteVisible(true)}
-          >
-            Delete
-          </Button>
+          {getCurrentUser()?.role === "Administrator" && (
+            <Button
+              mode="outlined"
+              icon="delete"
+              textColor={theme.colors.error}
+              style={{ borderColor: theme.colors.error }}
+              onPress={() => setDeleteVisible(true)}
+            >
+              Delete
+            </Button>
+          )}
         </View>
 
         <StatusBanner
