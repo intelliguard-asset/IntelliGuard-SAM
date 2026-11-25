@@ -78,11 +78,19 @@ public static class UserEndpoints
             };
 
             db.Users.Add(user);
-            await db.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Results.Conflict(new { message = "An employee with this email or username already exists" });
+            }
 
             return Results.Created($"/api/users/{user.UserId}", ToUserResponse(user));
         })
-        .WithName("CreateUser");
+        .WithName("CreateUser")
+        .RequireAuthorization("Admin");
 
         group.MapPut("/{id:int}", async (
             int id,
@@ -122,11 +130,19 @@ public static class UserEndpoints
             if (EndpointHelpers.HasProperty(rawPayload, "location"))
                 user.Location = EndpointHelpers.BlankToNull(request.Location);
 
-            await db.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                return Results.Conflict(new { message = "An employee with this email already exists" });
+            }
 
             return Results.Ok(ToUserResponse(user));
         })
-        .WithName("UpdateUser");
+        .WithName("UpdateUser")
+        .RequireAuthorization("Admin");
 
         group.MapDelete("/{id:int}", async (int id, ApplicationDbContext db, CancellationToken cancellationToken) =>
         {

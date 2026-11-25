@@ -416,6 +416,33 @@ public class ApiStabilityTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task CreateUser_AsStaff_ReturnsForbidden()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var response = await SendJsonAsync(HttpMethod.Post, "/api/users", token, new
+        {
+            fullName = "Escalated User",
+            role = "Administrator"
+        });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateUser_AsStaff_ReturnsForbidden()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var response = await SendJsonAsync(HttpMethod.Put, "/api/users/2", token, new
+        {
+            role = "Administrator"
+        });
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task DeleteUser_AsStaff_ReturnsForbidden()
     {
         var token = await LoginTokenAsync("staff_johnd", "Staff123!");
@@ -611,6 +638,48 @@ public class ApiStabilityTests : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal("Invalid username or password", body.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateAsset_BlankModelName_ReturnsBadRequest()
+    {
+        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var response = await SendJsonAsync(HttpMethod.Put, "/api/assets/1001", token, new
+        {
+            modelName = "   "
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task AgentHeartbeat_UpsertsSingleHealthReport_AndCommandsCycle()
+    {
+        var token = await LoginTokenAsync("admin_01", "Admin123!");
+
+        var stolen = await SendAsync(HttpMethod.Put, "/api/assets/1002/mark-stolen", token);
+        Assert.Equal(HttpStatusCode.OK, stolen.StatusCode);
+
+        var hb1 = await SendJsonAsync(HttpMethod.Post, "/api/agents/1/heartbeat", token, new { status = "Online", batteryHealth = 85 });
+        var hb2 = await SendJsonAsync(HttpMethod.Post, "/api/agents/1/heartbeat", token, new { status = "Online", batteryHealth = 80 });
+        Assert.Equal(HttpStatusCode.OK, hb1.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, hb2.StatusCode);
+
+        var cmdsResponse = await SendAsync(HttpMethod.Get, "/api/agents/1/commands", token);
+        Assert.Equal(HttpStatusCode.OK, cmdsResponse.StatusCode);
+        var cmdsBody = await cmdsResponse.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        var commands = cmdsBody.GetProperty("commands").EnumerateArray().ToList();
+        Assert.Single(commands);
+        var cmdId = commands[0].GetProperty("commandId").GetInt32();
+
+        var complete = await SendJsonAsync(HttpMethod.Post, $"/api/agents/1/commands/{cmdId}/complete", token, new { result = "Locked" });
+        Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(1, db.HealthReports.Count(r => r.AssetId == 1002));
+        Assert.Empty(db.Commands.Where(c => c.AgentId == 1 && !c.IsExecuted));
     }
 
     [Fact]

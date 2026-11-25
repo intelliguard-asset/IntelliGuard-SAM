@@ -99,6 +99,40 @@ public class OcrEndpointTests
         Assert.Equal("OCR processing failed", body.GetProperty("message").GetString());
     }
 
+    [Fact]
+    public async Task ScanInvoice_WhenOcrReturns413_ReturnsPayloadTooLarge()
+    {
+        await using var factory = new OcrApiFactory(new StatusHandler(HttpStatusCode.RequestEntityTooLarge));
+        var client = factory.CreateClient();
+        var token = await LoginAsync(client);
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/invoices/ocr");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Content = ImageContent();
+
+        var response = await client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+        Assert.Equal("Invoice image exceeds the allowed size or dimensions.", body.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task ScanInvoice_WhenOcrReturns415_ReturnsUnsupportedMediaType()
+    {
+        await using var factory = new OcrApiFactory(new StatusHandler(HttpStatusCode.UnsupportedMediaType));
+        var client = factory.CreateClient();
+        var token = await LoginAsync(client);
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/invoices/ocr");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Content = ImageContent();
+
+        var response = await client.SendAsync(request);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+        Assert.Equal("Unsupported image format.", body.GetProperty("message").GetString());
+    }
+
     private static async Task<string> LoginAsync(HttpClient client)
     {
         var response = await client.PostAsJsonAsync("/api/auth/login", new

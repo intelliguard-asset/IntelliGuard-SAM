@@ -12,21 +12,21 @@ public static class AgentEndpoints
             .WithTags("Agents")
             .RequireAuthorization();
 
-        group.MapGet("/{agentId}/commands", async (int agentId, ApplicationDbContext db) =>
+        group.MapGet("/{agentId}/commands", async (int agentId, ApplicationDbContext db, CancellationToken cancellationToken) =>
         {
             var agent = await db.WindowsAgents
                 .Include(a => a.Asset)
-                .Include(a => a.Commands)
-                .FirstOrDefaultAsync(a => a.AgentId == agentId);
+                .FirstOrDefaultAsync(a => a.AgentId == agentId, cancellationToken);
 
             if (agent == null)
                 return Results.NotFound(new { message = "Agent not found" });
 
             agent.LastCheckIn = DateTime.UtcNow;
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(cancellationToken);
 
-            var pendingCommands = agent.Commands
-                .Where(c => !c.IsExecuted)
+            var pendingCommands = await db.Commands
+                .Where(c => c.AgentId == agentId && !c.IsExecuted)
+                .OrderBy(c => c.CreatedAt)
                 .Select(c => new
                 {
                     c.CommandId,
@@ -34,7 +34,7 @@ public static class AgentEndpoints
                     c.CreatedAt,
                     c.IsExecuted
                 })
-                .ToList();
+                .ToListAsync(cancellationToken);
 
             return Results.Ok(new
             {
@@ -84,11 +84,12 @@ public static class AgentEndpoints
         group.MapPost("/{agentId}/heartbeat", async (
             int agentId,
             HeartbeatRequest request,
-            ApplicationDbContext db) =>
+            ApplicationDbContext db,
+            CancellationToken cancellationToken) =>
         {
             var agent = await db.WindowsAgents
                 .Include(a => a.Asset)
-                .FirstOrDefaultAsync(a => a.AgentId == agentId);
+                .FirstOrDefaultAsync(a => a.AgentId == agentId, cancellationToken);
 
             if (agent == null)
                 return Results.NotFound(new { message = "Agent not found" });
@@ -96,15 +97,26 @@ public static class AgentEndpoints
             agent.LastCheckIn = DateTime.UtcNow;
             agent.Status = request.Status ?? "Online";
 
-            db.HealthReports.Add(new HealthReport
+            var report = await db.HealthReports
+                .FirstOrDefaultAsync(r => r.AssetId == agent.AssetId, cancellationToken);
+            if (report == null)
             {
-                AssetId = agent.AssetId,
-                CurrentStatus = request.Status ?? "Online",
-                BatteryHealth = request.BatteryHealth,
-                ReportDate = DateTime.UtcNow
-            });
+                db.HealthReports.Add(new HealthReport
+                {
+                    AssetId = agent.AssetId,
+                    CurrentStatus = agent.Status,
+                    BatteryHealth = request.BatteryHealth,
+                    ReportDate = DateTime.UtcNow
+                });
+            }
+            else
+            {
+                report.CurrentStatus = agent.Status;
+                report.BatteryHealth = request.BatteryHealth;
+                report.ReportDate = DateTime.UtcNow;
+            }
 
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(cancellationToken);
 
             return Results.Ok(new
             {

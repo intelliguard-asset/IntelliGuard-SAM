@@ -1,4 +1,5 @@
 import { UserSummary } from "@/types/api";
+import { getInitials } from "@/utils/assetAdapter";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Avatar, Card, IconButton, Text, useTheme } from "react-native-paper";
@@ -6,13 +7,6 @@ import { Avatar, Card, IconButton, Text, useTheme } from "react-native-paper";
 interface EmployeeListProps {
   employees: UserSummary[];
   onEmployeePress: (userId: number) => void;
-}
-
-function getInitials(name?: string): string {
-  if (!name) return "?";
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 export default function EmployeeList({

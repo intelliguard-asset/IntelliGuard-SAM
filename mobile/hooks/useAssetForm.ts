@@ -4,7 +4,7 @@ import { Keyboard, Alert } from "react-native";
 import { scanInvoiceImage } from "@/services/invoice.service";
 import { OcrResponse } from "@/types/api";
 import { ApiError } from "@/services/api.client";
-import { sanitizeDate } from "@/utils/assetAdapter";
+import { parseLocalDate, sanitizeDate } from "@/utils/assetAdapter";
 
 export interface AssetFormData {
   serialNumber: string;
@@ -39,11 +39,8 @@ const INVOICE_IMAGE_PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
 };
 
 export function checkIsWarrantyExpired(expiryDate?: string): boolean {
-  if (!expiryDate || !expiryDate.trim() || expiryDate.toLowerCase() === "yyyy-mm-dd") {
-    return false;
-  }
-  const expiry = new Date(expiryDate);
-  if (isNaN(expiry.getTime())) return false;
+  const expiry = parseLocalDate(expiryDate);
+  if (!expiry) return false;
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);

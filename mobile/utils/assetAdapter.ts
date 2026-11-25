@@ -20,6 +20,31 @@ export function resolveAssetStatusKind(status?: string | null): AssetStatusKind 
   return "active";
 }
 
+export function parseLocalDate(dateStr?: string | null): Date | null {
+  if (!dateStr || !dateStr.trim() || dateStr.trim().toLowerCase() === "yyyy-mm-dd") {
+    return null;
+  }
+
+  const parts = dateStr.trim().split("T")[0].split("-");
+  if (parts.length === 3) {
+    const year = parseInt(parts[0], 10);
+    const month = parseInt(parts[1], 10) - 1;
+    const day = parseInt(parts[2], 10);
+    const parsed = new Date(year, month, day);
+    return isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  const fallback = new Date(dateStr);
+  return isNaN(fallback.getTime()) ? null : fallback;
+}
+
+export function getInitials(name?: string | null): string {
+  if (!name?.trim()) return "?";
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function sanitizeDate(date?: string | null): string | null {
   if (!date) return null;
   const trimmed = date.trim();

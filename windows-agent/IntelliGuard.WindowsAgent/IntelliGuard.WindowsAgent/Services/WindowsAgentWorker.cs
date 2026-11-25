@@ -1,4 +1,4 @@
-﻿
+
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -62,25 +62,28 @@ namespace IntelliGuard.WindowsAgent.Services
                 {
                     _logger.LogInformation("---- New Cycle ----");
 
-                    // Authenticate with backend
-                    var loggedIn = await _apiClient.LoginAsync(
-                        _username,
-                        _password
-                    );
-
-                    if (!loggedIn)
+                    // Authenticate only when no cached token is present (cleared on 401)
+                    if (!_apiClient.IsAuthenticated)
                     {
-                        _logger.LogWarning("Login failed.");
-
-                        await Task.Delay(
-                            TimeSpan.FromSeconds(5),
-                            stoppingToken
+                        var loggedIn = await _apiClient.LoginAsync(
+                            _username,
+                            _password
                         );
 
-                        continue;
-                    }
+                        if (!loggedIn)
+                        {
+                            _logger.LogWarning("Login failed.");
 
-                    _logger.LogInformation("Login success.");
+                            await Task.Delay(
+                                TimeSpan.FromSeconds(5),
+                                stoppingToken
+                            );
+
+                            continue;
+                        }
+
+                        _logger.LogInformation("Login success.");
+                    }
 
                     // Send heartbeat and retrieve asset status
                     var heartbeat = await _apiClient.SendHeartbeatAsync(

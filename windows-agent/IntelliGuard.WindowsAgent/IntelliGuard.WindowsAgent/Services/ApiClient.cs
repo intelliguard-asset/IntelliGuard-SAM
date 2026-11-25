@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Text;
 
 using System.Net.Http.Headers;
@@ -13,6 +14,8 @@ public class ApiClient
     private readonly HttpClient _httpClient;
     private readonly string _baseUrl;
     private readonly JsonSerializerOptions _jsonOptions;
+
+    public bool IsAuthenticated => _httpClient.DefaultRequestHeaders.Authorization != null;
 
     public ApiClient(string baseUrl)
     {
@@ -81,6 +84,8 @@ public class ApiClient
 
         if (!response.IsSuccessStatusCode)
         {
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+                _httpClient.DefaultRequestHeaders.Authorization = null;
             return null;
         }
 
@@ -98,6 +103,8 @@ public class ApiClient
 
         if (!response.IsSuccessStatusCode)
         {
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+                _httpClient.DefaultRequestHeaders.Authorization = null;
             return new List<CommandDto>();
         }
 
@@ -125,6 +132,9 @@ public class ApiClient
             $"{_baseUrl}/api/agents/{agentId}/commands/{commandId}/complete",
             content
         );
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+            _httpClient.DefaultRequestHeaders.Authorization = null;
 
         return response.IsSuccessStatusCode;
     }

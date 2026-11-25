@@ -191,6 +191,12 @@ public static class InvoiceEndpoints
             if (response.StatusCode == HttpStatusCode.BadRequest)
                 return TypedResults.BadRequest(new ApiMessage("Uploaded file is not a valid image."));
 
+            if (response.StatusCode == HttpStatusCode.RequestEntityTooLarge)
+                return OcrFailure(StatusCodes.Status413PayloadTooLarge, "Invoice image exceeds the allowed size or dimensions.");
+
+            if (response.StatusCode == HttpStatusCode.UnsupportedMediaType)
+                return OcrFailure(StatusCodes.Status415UnsupportedMediaType, "Unsupported image format.");
+
             if (response.StatusCode == HttpStatusCode.ServiceUnavailable)
                 return OcrFailure(StatusCodes.Status503ServiceUnavailable, "OCR service unavailable");
 

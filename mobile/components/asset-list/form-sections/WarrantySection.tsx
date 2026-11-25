@@ -1,4 +1,5 @@
 import { AssetFormData } from "@/hooks/useAssetForm";
+import { parseLocalDate } from "@/utils/assetAdapter";
 import DateTimePicker, {
   DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
@@ -27,27 +28,6 @@ const formatLocalDate = (date: Date): string => {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
-};
-
-/**
- * Safely parses a YYYY-MM-DD or ISO string into a valid Date object.
- */
-const parseDateSafely = (dateStr?: string): Date => {
-  if (!dateStr || dateStr.trim() === "" || dateStr.toLowerCase() === "yyyy-mm-dd") {
-    return new Date();
-  }
-
-  const parts = dateStr.split("T")[0].split("-");
-  if (parts.length === 3) {
-    const year = parseInt(parts[0], 10);
-    const month = parseInt(parts[1], 10) - 1;
-    const day = parseInt(parts[2], 10);
-    const d = new Date(year, month, day);
-    if (!isNaN(d.getTime())) return d;
-  }
-
-  const parsed = new Date(dateStr);
-  return isNaN(parsed.getTime()) ? new Date() : parsed;
 };
 
 /**
@@ -183,7 +163,7 @@ function CrossPlatformDateField({
       {showPicker && (
         <View style={styles.pickerWrapper}>
           <DateTimePicker
-            value={parseDateSafely(value)}
+            value={parseLocalDate(value) ?? new Date()}
             mode="date"
             display={Platform.OS === "ios" ? "spinner" : "default"}
             onChange={handleNativeChange}

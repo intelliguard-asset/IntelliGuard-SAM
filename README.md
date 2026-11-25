@@ -11,7 +11,7 @@ docker compose up -d --build
 
 ## Windows agent (test-only)
 
-On each PC, publish the agent, set `Agent:BaseUrl` in `appsettings.json` to `https://<domain>`, then install it as a service. LocalSystem is required so the lock command can disconnect the console session.
+On each PC, publish the agent, set `Agent:BaseUrl`, `Agent:AgentId`, `Agent:AssetId`, `Agent:Username`, and `Agent:Password` in `appsettings.json`, then install it as a service. LocalSystem is required so the lock command can disconnect the console session.
 
 ```bat
 dotnet publish windows-agent\IntelliGuard.WindowsAgent\IntelliGuard.WindowsAgent\IntelliGuard.WindowsAgent.csproj -c Release -r win-x64 --self-contained -o C:\IntelliGuard\Agent

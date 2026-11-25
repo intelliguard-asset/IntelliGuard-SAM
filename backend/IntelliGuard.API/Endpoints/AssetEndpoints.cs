@@ -167,10 +167,17 @@ public static class AssetEndpoints
 
             var changes = new List<string>();
 
-            if (request.ModelName != null && asset.ModelName != request.ModelName)
+            if (request.ModelName != null)
             {
-                changes.Add($"ModelName: {asset.ModelName} -> {request.ModelName}");
-                asset.ModelName = request.ModelName;
+                if (string.IsNullOrWhiteSpace(request.ModelName))
+                    return Results.BadRequest(new { message = "Model name cannot be blank" });
+
+                var modelName = request.ModelName.Trim();
+                if (asset.ModelName != modelName)
+                {
+                    changes.Add($"ModelName: {asset.ModelName} -> {modelName}");
+                    asset.ModelName = modelName;
+                }
             }
 
             if (request.CurrentStatus != null && asset.CurrentStatus != request.CurrentStatus)
@@ -241,8 +248,6 @@ public static class AssetEndpoints
                 asset.WarrantyExpiry = null;
             }
 
-            await db.SaveChangesAsync(cancellationToken);
-
             if (changes.Count > 0)
             {
                 db.AuditLogs.Add(new AuditLog
@@ -252,8 +257,9 @@ public static class AssetEndpoints
                     Details = string.Join(", ", changes),
                     Timestamp = DateTime.UtcNow
                 });
-                await db.SaveChangesAsync(cancellationToken);
             }
+
+            await db.SaveChangesAsync(cancellationToken);
 
             return Results.Ok(new
             {
@@ -327,7 +333,9 @@ public static class AssetEndpoints
             {
                 message = alreadyStolen
                     ? "Asset is already marked as stolen."
-                    : "Asset marked as stolen. Lock command queued.",
+                    : asset.WindowsAgent != null
+                        ? "Asset marked as stolen. Lock command queued."
+                        : "Asset marked as stolen.",
                 asset.AssetId,
                 asset.CurrentStatus,
                 hasAgent = asset.WindowsAgent != null
@@ -395,7 +403,10 @@ public static class AssetEndpoints
         changes.Add("Cleared pending Lock commands");
     }
 
-    private static DateTime AsUtc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
+    private static DateTime AsUtc(DateTime value) =>
+        value.Kind == DateTimeKind.Unspecified
+            ? DateTime.SpecifyKind(value, DateTimeKind.Utc)
+            : value.ToUniversalTime();
 }
 
 public record CreateAssetRequest(
