@@ -99,6 +99,12 @@ function resolveStatusColors(
     }
   }
 
+  if (normalized === "maintenance") {
+    return isDark
+      ? { bg: "rgba(245, 158, 11, 0.2)", text: "#fcd34d" }
+      : { bg: "#fef3c7", text: "#b45309" };
+  }
+
   return {
     bg: fallbackBg,
 

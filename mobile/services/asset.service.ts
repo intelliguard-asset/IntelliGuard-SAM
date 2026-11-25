@@ -30,13 +30,6 @@ export async function fetchAssetBySerial(serial: string): Promise<BackendAsset> 
 }
 
 /**
- * Retrieves a single asset record using its backend numeric ID or string identifier.
- */
-export async function fetchAssetById(id: number | string): Promise<BackendAsset> {
-  return apiFetch<BackendAsset>(`/assets/${id}`);
-}
-
-/**
  * Creates a new asset record in the database.
  */
 export async function createAsset(payload: AssetPayload): Promise<BackendAsset> {

@@ -9,7 +9,12 @@ import {
 } from "../services/api.client.ts";
 import { login, logout } from "../services/auth.service.ts";
 import { fetchUsers, updateUser, clearUserCache } from "../services/user.service.ts";
-import { sanitizeDate, resolveAssetStatusKind } from "../utils/assetAdapter.ts";
+import {
+  getInitials,
+  parseLocalDate,
+  resolveAssetStatusKind,
+  sanitizeDate,
+} from "../utils/assetAdapter.ts";
 
 describe("sanitizeDate", () => {
   it("returns null for blank, placeholder, and non-date OCR strings", () => {
@@ -34,6 +39,23 @@ describe("resolveAssetStatusKind", () => {
     assert.equal(resolveAssetStatusKind("Maintenance"), "maintenance");
     assert.equal(resolveAssetStatusKind("Stolen"), "stolen");
     assert.equal(resolveAssetStatusKind("maintenance"), "maintenance");
+  });
+});
+
+describe("parseLocalDate & getInitials", () => {
+  it("parses YYYY-MM-DD as local midnight without shifting day", () => {
+    const parsed = parseLocalDate("2027-06-01");
+    assert.ok(parsed);
+    assert.equal(parsed.getFullYear(), 2027);
+    assert.equal(parsed.getMonth(), 5);
+    assert.equal(parsed.getDate(), 1);
+    assert.equal(parseLocalDate("yyyy-mm-dd"), null);
+  });
+
+  it("extracts initials for single and multi-word names", () => {
+    assert.equal(getInitials("Jordan Taylor"), "JT");
+    assert.equal(getInitials("Administrator"), "AD");
+    assert.equal(getInitials(""), "?");
   });
 });
 

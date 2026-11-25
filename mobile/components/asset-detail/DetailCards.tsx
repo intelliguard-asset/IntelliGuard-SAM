@@ -1,3 +1,4 @@
+import { parseLocalDate } from "@/utils/assetAdapter";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Card, Divider, IconButton, Text, useTheme } from "react-native-paper";
@@ -26,36 +27,13 @@ interface WarrantyVisualInfo {
 }
 
 /**
- * Parses date string formatted as YYYY-MM-DD or standard ISO format.
- */
-function parseDateSafely(dateStr?: string): Date | null {
-  if (!dateStr || !dateStr.trim() || dateStr.toLowerCase() === "yyyy-mm-dd") {
-    return null;
-  }
-
-  const datePortion = dateStr.split("T")[0];
-  const parts = datePortion.split("-");
-
-  if (parts.length === 3) {
-    const year = parseInt(parts[0], 10);
-    const month = parseInt(parts[1], 10) - 1;
-    const day = parseInt(parts[2], 10);
-    const parsed = new Date(year, month, day);
-    return isNaN(parsed.getTime()) ? null : parsed;
-  }
-
-  const fallback = new Date(dateStr);
-  return isNaN(fallback.getTime()) ? null : fallback;
-}
-
-/**
  * Calculates current warranty validity status against the current date.
  */
 function calculateWarrantyStatus(expiryDate?: string): WarrantyState {
-  const parsedDate = parseDateSafely(expiryDate);
   if (!expiryDate || !expiryDate.trim() || expiryDate.toLowerCase() === "yyyy-mm-dd") {
     return "no_data";
   }
+  const parsedDate = parseLocalDate(expiryDate);
   if (!parsedDate) {
     return "invalid";
   }

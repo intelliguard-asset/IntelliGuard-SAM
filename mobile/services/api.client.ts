@@ -47,6 +47,7 @@ export class ApiError extends Error {
 
 interface RequestOptions extends RequestInit {
   requiresAuth?: boolean;
+  cacheBust?: boolean;
 }
 
 /**
@@ -132,10 +133,12 @@ export async function apiFetch<T>(
   endpoint: string,
   options: RequestOptions = {}
 ): Promise<T> {
-  const { requiresAuth = true, headers, body, ...rest } = options;
+  const { requiresAuth = true, cacheBust = true, headers, body, ...rest } = options;
 
   const requestHeaders = buildRequestHeaders(headers, body, requiresAuth);
-  const targetUrl = buildCacheBustedUrl(endpoint);
+  const targetUrl = cacheBust
+    ? buildCacheBustedUrl(endpoint)
+    : `${ENV.API_BASE_URL}${endpoint}`;
 
   let response: Response;
   try {
