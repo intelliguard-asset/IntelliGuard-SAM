@@ -1,0 +1,267 @@
+# IntelliGuard Showcase Website Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Build a standalone, zero-build static product showcase website in `website/` for IntelliGuard Smart Asset Manager with live HTML product UI, pulsing architecture diagram, interactive `Live now / Coming soon` click tabs, minimalist flat surfaces (zero AI gradients), high-craft non-gradient animation, and `design-taste-frontend` `GATE: PASS`.
+
+**Architecture:** Self-contained static HTML/CSS/JS inside `website/` using verbatim-copied `design-taste-frontend` kit assets (`website/assets/`), completely decoupled from `Dockerfile`, `docker-compose.yml`, `backend/`, `mobile/`, `ai-service/`, and `windows-agent/`. All dealt tokens, layout rhythm (`--h: 1` or `2`), copy linting, icon resolution, and multi-viewport browser checks run from `website/`.
+
+**Tech Stack:** Static HTML5, CSS3 (kit `system.css`/`cards.css`/`motion.css`/`layout.css` + minimal `page.css`), Vanilla ES Modules (`design-taste-frontend` kit `system.js`, `motion.js`, `layout.js`, `diagram.js`, `moments.js`), Node 22+ & headless Chrome via `/Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/`.
+
+**Spec:** [2026-11-26-intelliguard-showcase-website-design.md](file:///Users/tamnguyen/Projects/IntelliGuard-SAM-Capstone/docs/superpowers/specs/2026-11-26-intelliguard-showcase-website-design.md)
+
+## Global Constraints
+
+- Standalone in `website/`; zero modifications to `Dockerfile`, `docker-compose.yml`, `backend/`, `mobile/`, `ai-service/`, or `windows-agent/`.
+- `page-type="software"`, `site-kind="software"`, `kind="software"` on `<html>` and `<meta>` tags.
+- Zero AI gradients: no `linear-gradient`/`radial-gradient`/`conic-gradient` in custom CSS, no `gradient-mesh`/`grain-gradient`/`aurora-curtains`/`fluted-glass`/`silk-folds`/`orb-sphere`/`god-rays`/`caustics`, no violet/lavender hues (`OKLCH` 270–330°), no `backdrop-filter`.
+- Never put geometric patterns (`grid-pulse`, `ruled-grounds`, `dot-terrain`, `contour-lines`) behind UI fragments in cards (`cards.md`); UI card panels use flat neutral/lit grounds only.
+- Never edit copied files in `website/assets/` (`kit-edited` gate check is unwaivable).
+- Copy rules: category-first `h1`, screen-1 hard fact (`5 seconds`), 60–80 words/screen outside UI mocks, exact uniform primary CTA `Try live app` -> `https://www.intelli-guard.me` (nav, hero, close only), secondary `See roadmap` (`#roadmap`), zero invented proof/quotes/metrics, honest framing of `58/60` (`96.7%`) controlled 20-image degraded OCR benchmark and safety-gated `WipeCommand` stub.
+- Every section `main > section` and `footer.closing` uses `--h: 1` or `2` (one or two screens tall at 1440×900, verified across `1440`, `1024`, `820`, `768`, `390`, and `320`).
+
+## Review Focus
+
+1. **Fixed-height tab panels without jumping or clipping:** Switching between `Live now` and `Coming soon` must preserve equal fixed panel height and keep all roadmap items readable without clipping at 1440px and 390px -> pinned in **Task 3** and verified in **Task 4**.
+2. **Zero CSS gradients or violet hues in custom styles:** Custom `website/page.css` and `website/index.html` must contain zero gradient functions (`linear-gradient`, `radial-gradient`, `conic-gradient`), zero `backdrop-filter`, and zero violet OKLCH/hex values -> pinned in **Task 2** and verified in **Task 4**.
+3. **Tablet & small-phone fold integrity:** Upright tablets (`768×1024`, `820×1180`) and `320px` phone must never slice hero UI boxes at the fold or cause horizontal overflow (`off-viewport` / `collide`) -> pinned in **Task 4** (`check.mjs` + `consistency.mjs` + screenshot inspection).
+4. **Reduced-motion and no-JS readability:** With `prefers-reduced-motion: reduce` or JavaScript disabled, `data-enter` hero words, dealt moments, and tab panels must remain visible (`opacity: 1`) and usable -> pinned in **Task 4** (`consistency.mjs` `reduced-motion` / `hidden-content`).
+5. **Link integrity, CTA consistency, and repo isolation:** Every `#anchor` resolves to an existing `id`, `Try live app` uses identical text and `https://www.intelli-guard.me` href in nav/hero/close only, zero kit files in `website/assets/` are edited, and `git status` shows zero changes outside `website/` and `docs/superpowers/` -> pinned in **Task 3** and verified in **Task 4**.
+
+---
+
+### Task 1: Kit Setup, Gate Arming, Deals & Linted Copy Draft
+
+**Files:**
+- Create: `website/assets/` (verbatim copy of `/Users/tamnguyen/.agents/skills/design-taste-frontend/assets/`)
+- Create: `website/assets/brand/favicon.png` (copied from `mobile/assets/images/favicon.png`)
+- Create: `website/assets/brand/icon.png` (copied from `mobile/assets/images/icon.png`)
+- Create: `website/.taste-skill/` (generated by `gate.mjs` and deal scripts)
+- Create: `website/deals.txt` (temporary record of dealt hero, palette, typography, CSS tokens, effect, moments, and structural classes — removed in Task 3 or kept out of HTML)
+- Create: `website/copy-draft.md` (temporary fact sheet, `technical-dry` voice card, and full draft copy — removed in Task 3 after `index.html` passes `copy-lint`)
+
+**Interfaces:**
+- Consumes: `/Users/tamnguyen/.agents/skills/design-taste-frontend/` (`SKILL.md`, `scripts/*`, `assets/*`, `references/copy-voice.md`, `references/sections.md`), `mobile/assets/images/{favicon,icon}.png`, `PROJECT_OVERVIEW.md`, `.agents/product-marketing.md`.
+- Produces:
+  - Unmodified `website/assets/` kit tree + `website/assets/brand/{favicon,icon}.png`
+  - Armed `website/.taste-skill/build.json`
+  - `website/deals.txt` containing exact dealt IDs and generated `:root` CSS block for Task 2 & Task 3
+  - Clean `website/copy-draft.md` verified by `copy-lint.mjs` (0 FAILs)
+
+- [ ] **Step 1: Copy kit assets and brand icons into `website/`**
+
+Run from repo root:
+```bash
+mkdir -p website/assets/brand
+cp -R /Users/tamnguyen/.agents/skills/design-taste-frontend/assets/. website/assets/
+cp mobile/assets/images/favicon.png website/assets/brand/favicon.png
+cp mobile/assets/images/icon.png website/assets/brand/icon.png
+```
+Expected: `website/assets/starter.html`, `website/assets/system.css`, `website/assets/system.js`, and `website/assets/brand/{favicon,icon}.png` exist.
+
+- [ ] **Step 2: Arm the finish gate and run mandatory `software` deals**
+
+Run from `website/` (capturing outputs into `website/deals.txt`; re-deal if any palette contains violet OKLCH 270–330° or any effect is gradient/wash/orb/aurora/silk/glass):
+```bash
+cd website
+node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/gate.mjs --start index.html --kind software --category "IT asset management and Windows anti-theft software" --primary "Try live app"
+node /Users/tamnguyen/.agents/skills/design-taste-frontend/assets/layout/deal.mjs --type software --has ui --history .taste-skill/layout-history.json
+node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/start.mjs deal --page software --trade security --history .taste-skill/history.json
+```
+Then run `start.mjs css` with the first non-violet palette & first pairing from `start.mjs deal` and `--radius sharp`:
+```bash
+cd website
+node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/start.mjs css --page software --palette <DEALT_PALETTE> --type <DEALT_PAIRING> --radius sharp --history .taste-skill/history.json
+node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/moments.mjs pick --page software --count 2 --fits section,statement --history .taste-skill/history.json
+node -e "for(const l of process.argv.slice(1)){const o=l.split('|');console.log(o[Math.floor(Math.random()*o.length)])}" "nav-mega|nav-cards|nav-centre" "footer-dark|footer-statement|footer-columns" "close-type|close-word" "dark-band|surface-pairs|space" "solid|pill|tonal|arrow" "wordmark|initial|arc|ring|stack|dots"
+```
+If any dealt moment is `liquid-hover` or `liquid-type`, re-run `moments.mjs pick` with `--exclude liquid-hover,liquid-type` so no gradient/liquid ripple appears. For the single `software` effect, select or deal only from non-gradient geometric line/dot grounds (`grid-pulse`, `ruled-grounds`, `dot-terrain`, `contour-lines`) for a non-UI `[data-visual]` slot or use flat grounds + `diagrams` / `moments` (never behind card UI fragments). Save all dealt IDs, `<html data-ground>` value (if needed), and `:root` tokens to `website/deals.txt`.
+
+- [ ] **Step 3: Draft `website/copy-draft.md` and lint with `copy-lint.mjs`**
+
+Write `website/copy-draft.md` containing:
+- Fact sheet + `technical-dry` voice card (comments/frontmatter excluded by lint or clearly scoped).
+- Complete plain-English copy for Nav (`Features`, `Lockdown`, `Architecture`, `Roadmap`, `FAQ`, `Try live app`), Hero (category-first `h1`, `5 seconds` hard fact, 15–30 word sub-line, `Try live app` + `See roadmap`), `#features` App Frame labels, `#lockdown` 3 capability cards (OCR `58/60` on 20 degraded test images + QR/Employee tracking + 5s offline Windows lock), dealt Moment copy, `#architecture` diagram labels, `#roadmap` `Live now` & `Coming soon` tab lists (including safety-gated `WipeCommand`, PDF OCR, live GPS/battery alerts, macOS/Linux agents, SSO, MSP portal), `#faq` (4 open Q&As), and `footer.closing`.
+- Respect the 60–80 words/screen budget outside UI mocks, sentence case, and one wording per fact.
+
+Run:
+```bash
+cd website && node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/copy-lint.mjs copy-draft.md --kind software
+```
+Expected: exit code `0`, zero `FAIL` lines. Fix any `FAIL` or unintended `WARN` before proceeding.
+
+---
+
+### Task 2: Build Core Showcase Sections (Shell, Hero, App Frame, Capabilities & Dealt Moment)
+
+**Files:**
+- Create: `website/index.html` (seeded from `website/assets/starter.html`)
+- Create: `website/page.css` (minimal page-level rules allowed by `design-taste-frontend`: `--p-h` card panel height, tablet `--h: 2` media rules, and clean flat-surface custom UI styling)
+
+**Interfaces:**
+- Consumes: `website/deals.txt`, `website/copy-draft.md`, `website/assets/starter.html`, `website/assets/layout/hero-<dealt>.html`, `website/assets/ui/<fragment>/fragment.html`, `website/assets/moments/<dealt>/`, `website/assets/brand/{favicon,icon}.png`.
+- Produces:
+  - `website/index.html` through the Dealt Moment section (`header.nav`, Hero, `#features` `.app-frame`, `#lockdown` capabilities with `data-ui-loop` + pause control, and dealt Moment section(s)) with `<html lang="en" data-type="software" data-radius="sharp" data-buttons="<dealt>" data-motion>` and body deal comment.
+  - `website/page.css` with zero CSS gradients or violet hues.
+
+- [ ] **Step 1: Initialize `website/index.html` and `website/page.css` from `starter.html` and dealt tokens**
+
+Copy `website/assets/starter.html` to `website/index.html`. Configure:
+- `<meta name="page-type" content="software">`, `<meta name="site-kind" content="software">`, title, description, Open Graph tags (`share.jpg`, `assets/brand/icon.png`), favicon `assets/brand/favicon.png`, and `theme-color`.
+- Keep the exact kit `<link>` order (`system.css`, `ui/cards.css`, `motion/motion.css`, `layout/layout.css`, `diagrams/diagram.css`, moment CSS, then `page.css`) and keep the `m-enter` head script intact.
+- Paste the dealt `:root` token block into `page.css` (or `<style>` if `starter.html` places `:root` inline) and add only `--p-h`, tablet `--h: 2` breakpoints (`@media (min-width: 640px) and (max-width: 1023px)`), and clean flat-surface UI frame styles. Ensure zero `linear-gradient`, `radial-gradient`, `conic-gradient`, `backdrop-filter`, or violet hues exist.
+
+- [ ] **Step 2: Author `header.nav` and dealt Hero section**
+
+- Build `header.nav` matching the dealt nav class (`nav`, `nav--centre`, or `nav--split`), holding `.skip-link`, `IntelliGuard` brand mark (`#top`), 5 anchor links (`#features`, `#lockdown`, `#architecture`, `#roadmap`, `#faq`), and the single filled button `Try live app` (`https://www.intelli-guard.me`).
+- Copy only `<section class="hero ..." data-enter ...>` from `website/assets/layout/hero-<dealt>.html`, replace all text/UI with IntelliGuard's category-first `h1`, `5 seconds` hard fact, sub-line, `Try live app` + `See roadmap` (`#roadmap`) actions, and live HTML UI preview (no generic dashboard or stock photo). Set `--h: 1; --hm: 1`.
+
+- [ ] **Step 3: Build `#features` `.app-frame`, `#lockdown` Core Capabilities (`data-ui-loop`), and Dealt Moment section(s)**
+
+- `#features` (`--h: 1` or `2`): Full-width `.app-frame` showing IntelliGuard's asset list (`SN-2024-001` HP EliteBook 8 G1i — `Active`, `SN-2024-002` Dell XPS 15 — `Stolen / Locked`) beside an open device detail pane (assigned user, warranty expiry, QR tag preview, audit log, `Report Stolen` / `Mark Active` actions).
+- `#lockdown` (`--h: 1` or `2`, `.ground-surface` or flat rhythm per deal): 3 capability cards on flat neutral/lit panels (never pattern grounds behind UI fragments) covering:
+  1. AI Invoice OCR Intake (angled/blurred receipt photo -> 12° deskew + 3-pass Tesseract -> extracted vendor, invoice date, +1yr warranty, serial/model; `58/60` on controlled 20-image degraded test set).
+  2. QR Tag & Employee Assignment (generated serial QR + camera scan lookup + department filter).
+  3. 5-Second Persistent Windows Lockdown (single-tap `Report Stolen` -> queues `Lock` -> Win32 session disconnect every 5s + ACL-protected `%ProgramData%\IntelliGuard\Agent\lockdown.state` surviving offline & reboots until marked `Active`), hosting the single `data-ui-loop` state transition (`2.5–4s` cycle) with pause button.
+- Dealt Moment section(s): Copy markup structure from `assets/moments/_demo/in-page.html` (or the dealt moment's `demo.html` inside a proper `.section > .wrap` at `--h: 1` or `2`) showcasing the 5-second theft-to-lockdown lifecycle or high-contrast statement reveal without gradients.
+
+- [ ] **Step 4: Run gradient/violet check and `copy-lint.mjs`**
+
+Run:
+```bash
+cd website
+grep -rnE "gradient\(|backdrop-filter" page.css index.html && echo "FAIL: gradient or backdrop-filter found" || echo "PASS: flat surfaces clean"
+node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/copy-lint.mjs index.html --kind software
+```
+Expected: `PASS: flat surfaces clean` and `copy-lint.mjs` exits `0` with zero `FAIL`s.
+
+---
+
+### Task 3: Build Architecture Diagram, Interactive `Live now / Coming soon` Tabs, FAQ, Footer & Icons
+
+**Files:**
+- Modify: `website/index.html` (append `#architecture`, `#roadmap`, `#faq`, `footer.closing`, and mobile `nav.actionbar` if required by `starter.html` + `system.js`)
+- Modify: `website/page.css` (tab panel fixed height + tablet rhythm rules if needed)
+- Create: `website/assets/icons/*.svg` (populated by `icons.mjs scan`)
+- Delete: `website/copy-draft.md`, `website/deals.txt` (once no longer needed)
+
+**Interfaces:**
+- Consumes: `website/index.html` from Task 2, `website/assets/diagrams/{diagram.css,mount.js,presets.json}`, `website/assets/icons/`, `website/assets/starter.html` (`tabs-tour`, `faq`, `footer.closing` templates).
+- Produces: Complete `website/index.html`, local icon SVGs in `website/assets/icons/`, clean anchor graph, and zero `copy-lint` FAILs.
+
+- [ ] **Step 1: Add `#architecture` pulsing diagram section**
+
+- Add `<section class="section" id="architecture" style="--h: 1">` (or `2` if paired cleanly) with `.dg[data-diagram]` holding JSON spec (`layout: "lanes"` or `"hub"`, `motion: { cycle: 3.2 }`, `ground: "dots"` or `"none"`, zero gradient glow if needed) depicting the 4 real subsystems:
+  - `Expo Client (iOS / Android / Web)` -> `.NET 10 Minimal API (:8080)` -> `FastAPI + Tesseract OCR (127.0.0.1:5001)`, `PostgreSQL 18`, and `.NET 10 Windows Service (5s poll)`.
+- Include real stack tool references using `data-icon` / `icons.mjs` IDs (e.g., `dotnet`, `python`, `postgresql`, `docker`, `react`, `windows` — verify IDs with `icons.mjs`).
+
+- [ ] **Step 2: Add `#roadmap` interactive `Live now / Coming soon` tab switcher (`tabs-tour`)**
+
+- Add `<section class="section" id="roadmap" style="--h: 1">` (adjust `--h` / tablet media rule if stacked height exceeds 1 screen).
+- Implement click-only tabs using the kit's `tabs-tour` markup and `motion.js` sliding pill indicator (`role="tablist"`, `role="tab"`, `aria-selected`, `role="tabpanel"`):
+  - **Tab 1 (`Live now`, selected by default):** Shipped `main` capabilities — AI Invoice OCR (`JPEG`, `PNG`, `WEBP`, `TIFF`, `BMP` up to 10 MB), QR generation & camera scan lookup, Asset & Employee CRUD with JWT & Admin role guards, Timestamped audit log, 5-second offline Windows lockdown, Single-container Docker Compose deployment.
+  - **Tab 2 (`Coming soon`, hidden until clicked):** Honestly scoped roadmap grouped cleanly — Near term (PDF invoice OCR support, EV code-signing for Windows agent, privacy & security review), Platform expansion (confirmed remote data wipe — currently a safety-gated stub; live GPS & battery health alerts — currently static heartbeat; native macOS security agent; Microsoft 365 & Google SSO), Scale (Linux endpoint agent, multi-client MSP partner portal, automated audit exports).
+- Set uniform fixed height on `[role="tabpanel"]` in `website/page.css` so switching tabs never changes section height or causes layout shift at 1440px or 390px.
+
+- [ ] **Step 3: Add `#faq`, dealt `footer.closing`, and resolve local icons**
+
+- Add `<section class="section" id="faq" style="--h: 1">` with 4 open `.faq` items (no accordion, answers always visible):
+  1. How Windows lockdown stays active offline and across reboots (`lockdown.state` ACL-protected file + 5s enforcement loop).
+  2. Why remote data wipe is under Coming Soon (`WipeCommand` is intentionally safety-gated in the current release).
+  3. What the `58/60` (`96.7%`) OCR benchmark covers (4 sample invoices × 5 degraded variants = 60 fields on a controlled test set).
+  4. How outsiders can run or deploy IntelliGuard (`https://www.intelli-guard.me` live app link + single-container `docker compose up -d --build`).
+- Move the dealt close and footer (`footer.closing`) out of `starter.html` templates, delete unused `<template>` elements, repeat `Try live app` (`https://www.intelli-guard.me`), include anchor links and trademark attribution for displayed third-party icons, and verify zero invented contact info.
+- Resolve all icons locally:
+```bash
+cd website && node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/icons.mjs scan index.html --out assets/icons --colour
+```
+Expected: all icons downloaded into `website/assets/icons/` with zero unresolved icon warnings.
+
+- [ ] **Step 4: Clean up temporary files, verify `#anchor` targets, tab markup, and `copy-lint`**
+
+Remove temporary `website/copy-draft.md` and `website/deals.txt`, then run:
+```bash
+cd website
+node -e '
+const fs = require("fs");
+const html = fs.readFileSync("index.html", "utf8");
+const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+const hrefs = [...html.matchAll(/\bhref="#([^"]*)"/g)].map(m => m[1]);
+const broken = hrefs.filter(h => !h || !ids.has(h));
+if (broken.length) { console.error("Broken anchors:", broken); process.exit(1); }
+const ctaCount = (html.match(/Try live app/g) || []).length;
+if (ctaCount < 2 || ctaCount > 3) { console.error("Unexpected CTA count:", ctaCount); process.exit(1); }
+if (!html.includes("Live now") || !html.includes("Coming soon")) { console.error("Missing roadmap tabs"); process.exit(1); }
+console.log("PASS: anchors valid, CTA count =", ctaCount);
+'
+node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/copy-lint.mjs index.html --kind software
+```
+Expected: `PASS: anchors valid` and `copy-lint.mjs` exits `0` with zero `FAIL`s.
+
+---
+
+### Task 4: Multi-Viewport Browser Verification, Visual Audit & `GATE: PASS`
+
+**Files:**
+- Modify (fix rounds only): `website/index.html`, `website/page.css` (and `website/.taste-skill/waivers.json` only if a proven false positive occurs; max 5, never waive `kit-edited` or `checker-gaming`)
+- Create: `website/share.jpg` (hero crop generated from `shoot.mjs` per `SKILL.md` step 5)
+- Create (temporary during checks, clean up or gitignore `shots/`): `website/shots/`
+
+**Interfaces:**
+- Consumes: Complete `website/index.html`, `website/page.css`, and `website/assets/` from Tasks 1–3.
+- Produces: Verified `website/index.html` + `website/share.jpg` passing `copy-lint.mjs`, `consistency.mjs`, `assets/layout/check.mjs`, `perf.mjs`, and `gate.mjs` (`GATE: PASS`), with zero modifications outside `website/` and `docs/superpowers/`.
+
+- [ ] **Step 1: Run full browser check suite sequentially from `website/`**
+
+Run one command at a time in foreground (never in background):
+```bash
+cd website
+node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/copy-lint.mjs index.html --kind software
+node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/consistency.mjs index.html --widths 1440,1024,820,768,390 --rhythm-widths 1440,820,768,390 --profile .taste-skill/chrome-check --page software --category "IT asset management and Windows anti-theft software" --primary "Try live app"
+node /Users/tamnguyen/.agents/skills/design-taste-frontend/assets/layout/check.mjs --url index.html --profile .taste-skill/chrome-check --sizes 1440x900,1024x768,820x1180,768x1024,390x844 --shots shots/layout
+node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/perf.mjs index.html --profile .taste-skill/chrome-check
+```
+Expected: zero FAILs in `copy-lint`, `consistency` (including `reduced-motion`, `hidden-content`, `off-viewport`, `collide`, `section-height`), `layout/check.mjs`, and `perf.mjs`.
+
+- [ ] **Step 2: Capture screenshots across all 5 viewports and create `website/share.jpg`**
+
+Run sequentially from `website/`:
+```bash
+cd website
+node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/shoot.mjs --url index.html --w 1440 --out shots/1440.png --profile .taste-skill/chrome-check
+node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/shoot.mjs --url index.html --w 1024 --out shots/1024.png --profile .taste-skill/chrome-check
+node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/shoot.mjs --url index.html --w 820 --h 1180 --out shots/820.png --profile .taste-skill/chrome-check
+node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/shoot.mjs --url index.html --w 768 --h 1024 --out shots/768.png --profile .taste-skill/chrome-check
+node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/shoot.mjs --url index.html --w 390 --out shots/390.png --profile .taste-skill/chrome-check
+```
+Inspect the generated screenshots using `read_file` to verify:
+- Minimalist flat aesthetic with zero AI gradients or violet tints.
+- One section per screen, clean edges, readable live UI, crisp hero fold at `820×1180` and `768×1024`.
+- Copy the hero's first screen shot/tile to `website/share.jpg` (or resize/export cleanly so `og:image` resolves).
+
+- [ ] **Step 3: Fix any issues and run the finish gate (`GATE: PASS`)**
+
+If Step 1 or Step 2 uncovered layout, contrast, copy, or overflow issues, edit `website/index.html` or `website/page.css` (never `website/assets/`), re-run `consistency.mjs --quick --widths 1440,390`, re-shoot affected views, and then run:
+```bash
+cd website && node /Users/tamnguyen/.agents/skills/design-taste-frontend/scripts/gate.mjs index.html
+```
+Expected: final line prints `GATE: PASS`.
+
+- [ ] **Step 4: Run final isolation, gradient, and tab checks, remove temporary `shots/`**
+
+Run:
+```bash
+rm -rf website/shots
+cd website && grep -rnE "gradient\(|backdrop-filter" page.css index.html && echo "FAIL: gradient found" || echo "PASS: zero gradients"
+cd .. && git status --short
+```
+Expected: `PASS: zero gradients`, `website/` contains clean static files (`index.html`, `page.css`, `share.jpg`, `assets/`, `.taste-skill/`), and `git status --short` shows zero modifications to `Dockerfile`, `docker-compose.yml`, `backend/`, `mobile/`, `ai-service/`, or `windows-agent/`.
+
+---
+
+## Self-Review Checklist (Verified Against Spec)
+
+- **Spec Coverage:** Intent (`website/` standalone) -> Task 1/4; Goals (OCR `58/60`, QR/employee tracking, 5s offline Windows lock, Expo + Docker stack, `Live now / Coming soon` tabs, minimalist flat aesthetic + non-gradient animation, `GATE: PASS`) -> Tasks 1–4; Anti-goals (no gradients/violet/scroll-fade/overclaiming) -> Global Constraints + Tasks 2/4; All 9 IA sections -> Tasks 2–3; Acceptance criteria -> Task 4.
+- **Step Scan:** Every step has concrete files, commands, or assertions.
+- **Consistency:** IDs `#features`, `#lockdown`, `#architecture`, `#roadmap`, `#faq`, `#top`, CTA `Try live app` -> `https://www.intelli-guard.me`, secondary `See roadmap` -> `#roadmap`, and path `website/` match across all 4 tasks.
+- **Review Focus:** All 5 failure modes are explicitly pinned to checks in Tasks 2, 3, and 4.
