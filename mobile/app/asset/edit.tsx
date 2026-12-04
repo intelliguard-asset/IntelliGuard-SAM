@@ -2,6 +2,7 @@ import { ConnectDeviceSection } from "@/components/asset-list/ConnectDeviceSecti
 import { AssignmentSection } from "@/components/asset-list/form-sections/AssignmentSection";
 import { BasicInfoSection } from "@/components/asset-list/form-sections/BasicInfoSection";
 import { WarrantySection } from "@/components/asset-list/form-sections/WarrantySection";
+import { LAYOUT } from "@/constants/theme";
 import { useAssetForm } from "@/hooks/useAssetForm";
 import { getCurrentUser } from "@/services/api.client";
 import { fetchAssetBySerial, updateAsset } from "@/services/asset.service";
@@ -189,18 +190,25 @@ export default function EditAssetScreen() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={{ flex: 1 }}
       >
-        <View style={styles.subHeader}>
-          <IconButton icon="arrow-left" size={24} onPress={() => handleExit()} />
-          <View>
-            <Text variant="headlineSmall" style={styles.title}>
-              Edit Asset
-            </Text>
-            <Text
-              variant="bodySmall"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              Update asset information
-            </Text>
+        <View
+          style={[
+            styles.subHeader,
+            { borderBottomColor: theme.colors.outlineVariant },
+          ]}
+        >
+          <View style={styles.subHeaderInner}>
+            <IconButton icon="arrow-left" size={24} onPress={() => handleExit()} />
+            <View>
+              <Text variant="headlineSmall" style={styles.title}>
+                Edit Asset
+              </Text>
+              <Text
+                variant="bodySmall"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
+                Update asset information
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -209,6 +217,7 @@ export default function EditAssetScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          <View style={styles.formContainer}>
           <BasicInfoSection
             form={form}
             updateField={updateField}
@@ -262,6 +271,7 @@ export default function EditAssetScreen() {
               {submitting ? "Saving..." : "Save Changes"}
             </Button>
           </View>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -277,13 +287,24 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   subHeader: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 8,
+  },
+  subHeaderInner: {
+    width: "100%",
+    maxWidth: LAYOUT.FORM_MAX_WIDTH,
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 10,
     paddingHorizontal: 8,
   },
   title: { fontWeight: "bold" },
   scrollContent: { padding: 16, paddingBottom: 60 },
+  formContainer: {
+    width: "100%",
+    maxWidth: LAYOUT.FORM_MAX_WIDTH,
+    alignSelf: "center",
+  },
   agentButton: { marginBottom: 16, borderRadius: 8 },
   bottomActions: {
     flexDirection: "row",

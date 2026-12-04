@@ -1,4 +1,5 @@
 import StatCard from "@/components/StatCard";
+import { LAYOUT } from "@/constants/theme";
 import { fetchAssets } from "@/services/asset.service";
 import { BackendAsset } from "@/types/api";
 import { useFocusEffect } from "expo-router";
@@ -8,6 +9,7 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { Button, Text, useTheme } from "react-native-paper";
@@ -64,27 +66,27 @@ const CARD_CONFIGS = [
     key: "total",
     label: "Total Assets",
     icon: "laptop",
-    iconColor: "#2563eb",
-    bgLight: "#eff6ff",
-    bgDark: "rgba(37, 99, 235, 0.18)",
+    iconColor: "#174C54",
+    bgLight: "#EBF0EE",
+    bgDark: "rgba(198, 214, 216, 0.16)",
     getValue: (counts: MetricCounts) => counts.total,
   },
   {
     key: "active",
     label: "Active Devices",
     icon: "trending-up",
-    iconColor: "#16a34a",
+    iconColor: "#22C55E",
     bgLight: "#f0fdf4",
-    bgDark: "rgba(22, 163, 74, 0.18)",
+    bgDark: "rgba(34, 197, 94, 0.16)",
     getValue: (counts: MetricCounts) => counts.active,
   },
   {
     key: "stolen",
     label: "Stolen",
     icon: "alert-outline",
-    iconColor: "#dc2626",
+    iconColor: "#F87171",
     bgLight: "#fef2f2",
-    bgDark: "rgba(220, 38, 38, 0.18)",
+    bgDark: "rgba(248, 113, 113, 0.16)",
     getValue: (counts: MetricCounts) => counts.stolen,
   },
 ] as const;
@@ -95,6 +97,8 @@ const CARD_CONFIGS = [
  */
 export default function DashboardScreen() {
   const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const isWide = width >= LAYOUT.DESKTOP_BREAKPOINT;
 
   const [assets, setAssets] = useState<BackendAsset[]>([]);
   const [loading, setLoading] = useState(true);
@@ -154,48 +158,64 @@ export default function DashboardScreen() {
           />
         }
       >
-        {/* Header Title & Subtitle */}
-        <Text
-          variant="headlineMedium"
-          style={[styles.title, { color: theme.colors.onBackground }]}
-        >
-          Dashboard Overview
-        </Text>
-        <Text
-          variant="bodyMedium"
-          style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}
-        >
-          Monitor your asset inventory and security status
-        </Text>
-
-        {/* Loading Spinner, Error Retry, or Stat Cards */}
-        {loading && !refreshing ? (
-          <View style={styles.center}>
-            <ActivityIndicator size="large" color={theme.colors.primary} />
-          </View>
-        ) : errorMessage ? (
-          <View style={styles.center}>
-            <Text style={[styles.errorText, { color: theme.colors.error }]}>
-              {errorMessage}
+        <View style={styles.centerWrapper}>
+          <View style={styles.paddingContainer}>
+            {/* Header Title & Subtitle */}
+            <Text
+              variant="headlineMedium"
+              style={[styles.title, { color: theme.colors.onBackground }]}
+            >
+              Dashboard Overview
             </Text>
-            <Button mode="outlined" onPress={loadDashboardData}>
-              Retry
-            </Button>
+            <Text
+              variant="bodyMedium"
+              style={[
+                styles.subtitle,
+                { color: theme.colors.onSurfaceVariant },
+              ]}
+            >
+              Monitor your asset inventory and security status
+            </Text>
+
+            {/* Loading Spinner, Error Retry, or Stat Cards */}
+            {loading && !refreshing ? (
+              <View style={styles.center}>
+                <ActivityIndicator
+                  size="large"
+                  color={theme.colors.primary}
+                />
+              </View>
+            ) : errorMessage ? (
+              <View style={styles.center}>
+                <Text style={[styles.errorText, { color: theme.colors.error }]}>
+                  {errorMessage}
+                </Text>
+                <Button mode="outlined" onPress={loadDashboardData}>
+                  Retry
+                </Button>
+              </View>
+            ) : (
+              <View
+                style={[
+                  styles.cardsContainer,
+                  isWide && styles.cardsRowDesktop,
+                ]}
+              >
+                {CARD_CONFIGS.map((card) => (
+                  <StatCard
+                    key={card.key}
+                    label={card.label}
+                    value={card.getValue(metrics)}
+                    icon={card.icon}
+                    iconColor={card.iconColor}
+                    bgColor={theme.dark ? card.bgDark : card.bgLight}
+                    style={isWide ? styles.cardDesktop : undefined}
+                  />
+                ))}
+              </View>
+            )}
           </View>
-        ) : (
-          <View style={styles.cardsContainer}>
-            {CARD_CONFIGS.map((card) => (
-              <StatCard
-                key={card.key}
-                label={card.label}
-                value={card.getValue(metrics)}
-                icon={card.icon}
-                iconColor={card.iconColor}
-                bgColor={theme.dark ? card.bgDark : card.bgLight}
-              />
-            ))}
-          </View>
-        )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -206,18 +226,33 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    padding: 20,
+    flexGrow: 1,
     paddingBottom: 40,
+  },
+  centerWrapper: {
+    width: "100%",
+    alignItems: "center",
+  },
+  paddingContainer: {
+    width: "100%",
+    maxWidth: LAYOUT.MAX_WIDTH,
+    padding: 20,
   },
   title: {
     fontWeight: "bold",
-    marginTop: 10,
+    marginTop: 4,
   },
   subtitle: {
     marginBottom: 24,
   },
   cardsContainer: {
     gap: 16,
+  },
+  cardsRowDesktop: {
+    flexDirection: "row",
+  },
+  cardDesktop: {
+    flex: 1,
   },
   center: {
     marginTop: 60,

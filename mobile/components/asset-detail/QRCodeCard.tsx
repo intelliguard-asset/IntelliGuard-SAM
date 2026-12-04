@@ -10,6 +10,7 @@ interface QRCodeCardProps {
 const MONOSPACE_FONT = Platform.select({
   ios: "Menlo",
   android: "monospace",
+  web: '"DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace',
   default: "monospace",
 });
 

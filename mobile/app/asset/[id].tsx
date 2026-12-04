@@ -2,13 +2,20 @@ import { AssetActionDialogs } from "@/components/asset-detail/AssetActionDialogs
 import { DetailCards } from "@/components/asset-detail/DetailCards";
 import { QRCodeCard } from "@/components/asset-detail/QRCodeCard";
 import { StatusBanner } from "@/components/asset-detail/StatusBanner";
+import { LAYOUT } from "@/constants/theme";
 import { getCurrentUser } from "@/services/api.client";
 import { fetchAssetBySerial, revokeAgent } from "@/services/asset.service";
 import { readAssignedUserId } from "@/utils/assetAdapter";
 import { AgentInfo, BackendAsset } from "@/types/api";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Button, IconButton, Text, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -57,6 +64,8 @@ export default function AssetInfoScreen() {
   const router = useRouter();
 
   const assetSerial = useMemo(() => (Array.isArray(id) ? id[0] : id), [id]);
+  const { width } = useWindowDimensions();
+  const isWide = width >= LAYOUT.WIDE_BREAKPOINT;
 
   const [asset, setAsset] = useState<AssetDetailView | null>(null);
   const [loading, setLoading] = useState(true);
@@ -164,59 +173,73 @@ export default function AssetInfoScreen() {
         { backgroundColor: theme.colors.background },
       ]}
     >
-      <View style={styles.header}>
-        <IconButton icon="arrow-left" size={24} onPress={handleBack} />
-        <Text
-          variant="headlineSmall"
-          style={[styles.headerTitle, { color: theme.colors.onSurface }]}
-        >
-          Asset Details
-        </Text>
+      <View
+        style={[
+          styles.header,
+          { borderBottomColor: theme.colors.outlineVariant },
+        ]}
+      >
+        <View style={styles.headerInner}>
+          <IconButton icon="arrow-left" size={24} onPress={handleBack} />
+          <Text
+            variant="headlineSmall"
+            style={[styles.headerTitle, { color: theme.colors.onSurface }]}
+          >
+            Asset Details
+          </Text>
+        </View>
       </View>
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.actionRow}>
-          <Button
-            mode="outlined"
-            icon="pencil"
-            onPress={() =>
-              router.push({
-                pathname: "/asset/edit",
-                params: { id: asset.serialNumber },
-              })
-            }
-          >
-            Edit
-          </Button>
-          {getCurrentUser()?.role === "Administrator" && (
+        <View style={styles.contentContainer}>
+          <View style={styles.actionRow}>
             <Button
               mode="outlined"
-              icon="delete"
-              textColor={theme.colors.error}
-              style={{ borderColor: theme.colors.error }}
-              onPress={() => setDeleteVisible(true)}
+              icon="pencil"
+              onPress={() =>
+                router.push({
+                  pathname: "/asset/edit",
+                  params: { id: asset.serialNumber },
+                })
+              }
             >
-              Delete
+              Edit
             </Button>
-          )}
+            {getCurrentUser()?.role === "Administrator" && (
+              <Button
+                mode="outlined"
+                icon="delete"
+                textColor={theme.colors.error}
+                style={{ borderColor: theme.colors.error }}
+                onPress={() => setDeleteVisible(true)}
+              >
+                Delete
+              </Button>
+            )}
+          </View>
+
+          <StatusBanner
+            status={asset.status}
+            onStatusChange={() => setStatusVisible(true)}
+          />
+
+          <View style={isWide ? styles.detailGridWide : undefined}>
+            <View style={isWide ? styles.detailMainCol : undefined}>
+              <DetailCards
+                asset={asset}
+                isAdmin={isAdmin}
+                revokingAgent={revokingAgent}
+                onRevokeAgent={handleRevokeAgent}
+              />
+            </View>
+            <View style={isWide ? styles.detailSideCol : undefined}>
+              <QRCodeCard serialNumber={asset.serialNumber} />
+            </View>
+          </View>
         </View>
-
-        <StatusBanner
-          status={asset.status}
-          onStatusChange={() => setStatusVisible(true)}
-        />
-
-        <DetailCards
-          asset={asset}
-          isAdmin={isAdmin}
-          revokingAgent={revokingAgent}
-          onRevokeAgent={handleRevokeAgent}
-        />
-
-        <QRCodeCard serialNumber={asset.serialNumber} />
       </ScrollView>
 
       <AssetActionDialogs
@@ -242,10 +265,16 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   header: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 4,
+  },
+  headerInner: {
+    width: "100%",
+    maxWidth: LAYOUT.DETAIL_MAX_WIDTH,
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 8,
-    paddingBottom: 4,
   },
   headerTitle: {
     fontWeight: "bold",
@@ -253,6 +282,23 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 16,
     paddingBottom: 60,
+  },
+  contentContainer: {
+    width: "100%",
+    maxWidth: LAYOUT.DETAIL_MAX_WIDTH,
+    alignSelf: "center",
+  },
+  detailGridWide: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 16,
+  },
+  detailMainCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  detailSideCol: {
+    width: 300,
   },
   actionRow: {
     flexDirection: "row",

@@ -1,6 +1,7 @@
 import { STATUS_OPTIONS } from "@/constants/AssetConstants";
+import { LAYOUT } from "@/constants/theme";
 import React, { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { Button, Menu, TextInput } from "react-native-paper";
 
 interface AssetSearchBarProps {
@@ -28,6 +29,8 @@ export default function AssetSearchBar({
   onScanPress,
 }: AssetSearchBarProps) {
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
+  const { width } = useWindowDimensions();
+  const isWide = width >= LAYOUT.DESKTOP_BREAKPOINT;
 
   /**
    * Resets the active search query to empty.
@@ -45,9 +48,9 @@ export default function AssetSearchBar({
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, isWide && styles.containerWide]}>
       {/* Search Input and Status Dropdown Filter */}
-      <View style={styles.searchRow}>
+      <View style={[styles.searchRow, isWide && styles.searchRowWide]}>
         <TextInput
           mode="outlined"
           placeholder="Search assets..."
@@ -84,6 +87,7 @@ export default function AssetSearchBar({
         icon="qrcode-scan"
         onPress={onScanPress}
         style={styles.qrButton}
+        contentStyle={isWide ? styles.qrButtonContentWide : undefined}
       >
         Scan QR code to search
       </Button>
@@ -139,12 +143,19 @@ function FilterDropdownMenu({
 const styles = StyleSheet.create({
   container: {
     marginBottom: 20,
+    gap: 12,
+  },
+  containerWide: {
+    flexDirection: "row",
+    alignItems: "center",
   },
   searchRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    marginBottom: 12,
+  },
+  searchRowWide: {
+    flex: 1,
   },
   searchInput: {
     flex: 1,
@@ -159,5 +170,8 @@ const styles = StyleSheet.create({
   },
   qrButton: {
     borderRadius: 8,
+  },
+  qrButtonContentWide: {
+    height: 44,
   },
 });
