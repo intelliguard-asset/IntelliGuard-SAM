@@ -15,6 +15,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<AuditLog> AuditLogs { get; set; }
     public DbSet<Invoice> Invoices { get; set; }
     public DbSet<WindowsAgent> WindowsAgents { get; set; }
+    public DbSet<AgentEnrollmentToken> AgentEnrollmentTokens { get; set; }
     public DbSet<Command> Commands { get; set; }
     public DbSet<HealthReport> HealthReports { get; set; }
 
@@ -64,11 +65,18 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<WindowsAgent>(entity =>
         {
             entity.HasKey(e => e.AgentId);
+            entity.HasIndex(e => e.TokenHash);
 
             entity.HasOne(e => e.Asset)
                 .WithOne(a => a.WindowsAgent)
                 .HasForeignKey<WindowsAgent>(e => e.AssetId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AgentEnrollmentToken>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.TokenHash).IsUnique();
         });
 
         modelBuilder.Entity<Command>(entity =>

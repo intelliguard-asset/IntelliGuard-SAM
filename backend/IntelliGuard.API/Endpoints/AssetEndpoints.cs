@@ -146,6 +146,7 @@ public static class AssetEndpoints
             JsonElement rawPayload,
             IOptions<JsonOptions> jsonOptions,
             ApplicationDbContext db,
+            ClaimsPrincipal user,
             CancellationToken cancellationToken) =>
         {
             var request = rawPayload.Deserialize<UpdateAssetRequest>(jsonOptions.Value.SerializerOptions)
@@ -183,7 +184,12 @@ public static class AssetEndpoints
             if (request.CurrentStatus != null && asset.CurrentStatus != request.CurrentStatus)
             {
                 if (string.Equals(asset.CurrentStatus, AssetStatus.Stolen, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!user.IsInRole("Administrator"))
+                        return Results.Forbid();
+
                     await ClearPendingLocksAsync(db, asset.AssetId, changes, cancellationToken);
+                }
 
                 changes.Add($"Status: {asset.CurrentStatus} -> {request.CurrentStatus}");
                 asset.CurrentStatus = request.CurrentStatus;
@@ -298,6 +304,9 @@ public static class AssetEndpoints
             if (asset == null)
                 return Results.NotFound(new { message = "Asset not found" });
 
+            if (!user.IsInRole("Administrator") && asset.AssignedUserId != user.GetUserId())
+                return Results.Forbid();
+
             var alreadyStolen = string.Equals(asset.CurrentStatus, AssetStatus.Stolen, StringComparison.OrdinalIgnoreCase);
             if (!alreadyStolen)
             {
@@ -372,7 +381,12 @@ public static class AssetEndpoints
         {
             asset.WindowsAgent.AgentId,
             asset.WindowsAgent.LastCheckIn,
-            asset.WindowsAgent.Status
+            isOnline = asset.WindowsAgent.LastCheckIn >= DateTime.UtcNow.AddSeconds(-45),
+            status = asset.WindowsAgent.LastCheckIn >= DateTime.UtcNow.AddSeconds(-45) ? "Online" : "Offline",
+            asset.WindowsAgent.Hostname,
+            asset.WindowsAgent.OsVersion,
+            asset.WindowsAgent.AgentVersion,
+            asset.WindowsAgent.IsRevoked
         } : null
     };
 

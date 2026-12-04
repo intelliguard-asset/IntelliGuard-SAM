@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using IntelliGuard.API.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -539,12 +540,12 @@ public class ApiStabilityTests : IClassFixture<ApiFactory>
     [Fact]
     public async Task UpdateAsset_StolenToActive_ClearsPendingLock()
     {
-        var token = await LoginTokenAsync("staff_johnd", "Staff123!");
+        var adminToken = await LoginTokenAsync("admin_01", "Admin123!");
 
-        var stolen = await SendAsync(HttpMethod.Put, "/api/assets/1002/mark-stolen", token);
+        var stolen = await SendAsync(HttpMethod.Put, "/api/assets/1002/mark-stolen", adminToken);
         Assert.Equal(HttpStatusCode.OK, stolen.StatusCode);
 
-        var response = await SendJsonAsync(HttpMethod.Put, "/api/assets/1002", token, new
+        var response = await SendJsonAsync(HttpMethod.Put, "/api/assets/1002", adminToken, new
         {
             currentStatus = "Active"
         });
@@ -661,25 +662,309 @@ public class ApiStabilityTests : IClassFixture<ApiFactory>
         var stolen = await SendAsync(HttpMethod.Put, "/api/assets/1002/mark-stolen", token);
         Assert.Equal(HttpStatusCode.OK, stolen.StatusCode);
 
-        var hb1 = await SendJsonAsync(HttpMethod.Post, "/api/agents/1/heartbeat", token, new { status = "Online", batteryHealth = 85 });
-        var hb2 = await SendJsonAsync(HttpMethod.Post, "/api/agents/1/heartbeat", token, new { status = "Online", batteryHealth = 80 });
+        var hb1 = await SendAgentJsonAsync(HttpMethod.Post, "/api/agents/1/heartbeat", DbSeeder.DevAgentKey, new { status = "Online", batteryHealth = 85 });
+        var hb2 = await SendAgentJsonAsync(HttpMethod.Post, "/api/agents/1/heartbeat", DbSeeder.DevAgentKey, new { status = "Online", batteryHealth = 80 });
         Assert.Equal(HttpStatusCode.OK, hb1.StatusCode);
         Assert.Equal(HttpStatusCode.OK, hb2.StatusCode);
 
-        var cmdsResponse = await SendAsync(HttpMethod.Get, "/api/agents/1/commands", token);
+        var cmdsResponse = await SendAgentAsync(HttpMethod.Get, "/api/agents/1/commands", DbSeeder.DevAgentKey);
         Assert.Equal(HttpStatusCode.OK, cmdsResponse.StatusCode);
         var cmdsBody = await cmdsResponse.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
         var commands = cmdsBody.GetProperty("commands").EnumerateArray().ToList();
         Assert.Single(commands);
         var cmdId = commands[0].GetProperty("commandId").GetInt32();
 
-        var complete = await SendJsonAsync(HttpMethod.Post, $"/api/agents/1/commands/{cmdId}/complete", token, new { result = "Locked" });
+        var complete = await SendAgentJsonAsync(HttpMethod.Post, $"/api/agents/1/commands/{cmdId}/complete", DbSeeder.DevAgentKey, new { result = "Locked" });
         Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Equal(1, db.HealthReports.Count(r => r.AssetId == 1002));
         Assert.Empty(db.Commands.Where(c => c.AgentId == 1 && !c.IsExecuted));
+    }
+
+    [Fact]
+    public async Task AgentEndpoints_WithHumanJwt_ReturnsUnauthorized()
+    {
+        var adminToken = await LoginTokenAsync("admin_01", "Admin123!");
+
+        var hb = await SendJsonAsync(HttpMethod.Post, "/api/agents/1/heartbeat", adminToken, new { status = "Online", batteryHealth = 80 });
+        var cmds = await SendAsync(HttpMethod.Get, "/api/agents/1/commands", adminToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, hb.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, cmds.StatusCode);
+    }
+
+    [Fact]
+    public async Task AgentEndpoints_WithoutOrInvalidKey_ReturnsUnauthorized()
+    {
+        var noKey = await _client.GetAsync("/api/agents/1/commands");
+        var badKey = await SendAgentAsync(HttpMethod.Get, "/api/agents/1/commands", "wrong-key");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, noKey.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, badKey.StatusCode);
+    }
+
+    [Fact]
+    public async Task AgentEndpoints_CrossAgentId_ReturnsForbidden()
+    {
+        var hb = await SendAgentJsonAsync(HttpMethod.Post, "/api/agents/2/heartbeat", DbSeeder.DevAgentKey, new { status = "Online", batteryHealth = 80 });
+        var cmds = await SendAgentAsync(HttpMethod.Get, "/api/agents/2/commands", DbSeeder.DevAgentKey);
+        var complete = await SendAgentJsonAsync(HttpMethod.Post, "/api/agents/2/commands/1/complete", DbSeeder.DevAgentKey, new { result = "Done" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, hb.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, cmds.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, complete.StatusCode);
+    }
+
+    [Fact]
+    public async Task AgentEndpoints_WithRevokedKey_ReturnsUnauthorized()
+    {
+        const string tempKey = "ig_agt_temp_revoked_test_key";
+        int agentId;
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var asset = new IntelliGuard.API.Models.Asset
+            {
+                SerialNumber = "SN-REVOKED-TEST",
+                ModelName = "Revoke Test Laptop",
+                CurrentStatus = "Active"
+            };
+            db.Assets.Add(asset);
+            await db.SaveChangesAsync();
+
+            var agent = new IntelliGuard.API.Models.WindowsAgent
+            {
+                AssetId = asset.AssetId,
+                TokenHash = IntelliGuard.API.Extensions.AgentKeyHasher.Hash(tempKey),
+                IsRevoked = true
+            };
+            db.WindowsAgents.Add(agent);
+            await db.SaveChangesAsync();
+            agentId = agent.AgentId;
+        }
+
+        var response = await SendAgentAsync(HttpMethod.Get, $"/api/agents/{agentId}/commands", tempKey);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateAsset_StolenToActiveOrMaintenance_AsStaff_ReturnsForbidden()
+    {
+        var adminToken = await LoginTokenAsync("admin_01", "Admin123!");
+        var staffToken = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        var stolen = await SendAsync(HttpMethod.Put, "/api/assets/1001/mark-stolen", staffToken);
+        Assert.Equal(HttpStatusCode.OK, stolen.StatusCode);
+
+        var toActive = await SendJsonAsync(HttpMethod.Put, "/api/assets/1001", staffToken, new { currentStatus = "Active" });
+        var toMaint = await SendJsonAsync(HttpMethod.Put, "/api/assets/1001", staffToken, new { currentStatus = "Maintenance" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, toActive.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, toMaint.StatusCode);
+
+        // Cleanup back to Active as admin
+        var recover = await SendJsonAsync(HttpMethod.Put, "/api/assets/1001", adminToken, new { currentStatus = "Active" });
+        Assert.Equal(HttpStatusCode.OK, recover.StatusCode);
+    }
+
+    [Fact]
+    public async Task MarkStolen_OtherUsersAsset_AsStaff_ReturnsForbidden()
+    {
+        var staffToken = await LoginTokenAsync("staff_johnd", "Staff123!");
+
+        // Asset 1002 is assigned to UserId 4 (Bob Marley), not John Doe (UserId 2)
+        var response = await SendAsync(HttpMethod.Put, "/api/assets/1002/mark-stolen", staffToken);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DbSeeder_Production_DoesNotSeedDefaultDemoPasswords()
+    {
+        var options = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase($"ProdSeedNoPass-{Guid.NewGuid()}")
+            .Options;
+
+        await using var db = new ApplicationDbContext(options);
+        await DbSeeder.SeedAsync(db, seedDemoData: false, initialAdminPassword: null);
+
+        Assert.Empty(db.Users);
+        Assert.Empty(db.Assets);
+        Assert.Empty(db.WindowsAgents);
+    }
+
+    [Fact]
+    public async Task DbSeeder_ProductionWithInitialPassword_SeedsOnlyCustomAdmin()
+    {
+        var options = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase($"ProdSeedWithPass-{Guid.NewGuid()}")
+            .Options;
+
+        await using var db = new ApplicationDbContext(options);
+        await DbSeeder.SeedAsync(db, seedDemoData: false, initialAdminPassword: "CustomStrongPassword!99");
+
+        var user = Assert.Single(db.Users);
+        Assert.Equal("admin_01", user.Username);
+        Assert.Equal("Administrator", user.Role);
+        Assert.True(BCrypt.Net.BCrypt.Verify("CustomStrongPassword!99", user.PasswordHash));
+        Assert.Empty(db.WindowsAgents);
+    }
+
+    [Fact]
+    public async Task Production_WithoutHttpsRedirectionFlag_DoesNotRedirectHttpRequests()
+    {
+        using var prodFactory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("Environment", "Production");
+            builder.UseSetting("HTTPS_REDIRECTION_ENABLED", "false");
+        });
+        var client = prodFactory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false
+        });
+
+        var response = await client.GetAsync("/api/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Enrollment_FullLifecycle_AndAntiHijackingGuards()
+    {
+        var staffToken = await LoginTokenAsync("staff_johnd", "Staff123!");
+        var forbidden = await SendJsonAsync(HttpMethod.Post, "/api/agents/enrollment-tokens", staffToken, new { ttlMinutes = 60 });
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        var adminToken = await LoginTokenAsync("admin_01", "Admin123!");
+        var tokenResp = await SendJsonAsync(HttpMethod.Post, "/api/agents/enrollment-tokens", adminToken, new
+        {
+            ttlMinutes = 60,
+            maxUses = 2,
+            allowReenroll = false
+        });
+        Assert.Equal(HttpStatusCode.Created, tokenResp.StatusCode);
+        var tokenBody = await tokenResp.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        var enrollToken = tokenBody.GetProperty("token").GetString()!;
+
+        // 1. Enroll new laptop
+        var enroll1 = await _client.PostAsJsonAsync("/api/agents/enroll", new
+        {
+            enrollmentToken = enrollToken,
+            serialNumber = "SN-ENROLL-9001",
+            modelName = "ThinkPad X1",
+            hostname = "CORP-LAPTOP-01",
+            osVersion = "Windows 11",
+            agentVersion = "1.0.0"
+        });
+        Assert.Equal(HttpStatusCode.OK, enroll1.StatusCode);
+        var enrolled = await enroll1.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        var agentId = enrolled.GetProperty("agentId").GetInt32();
+        var assetId = enrolled.GetProperty("assetId").GetInt32();
+        var apiKey = enrolled.GetProperty("apiKey").GetString()!;
+
+        // 2. New key immediately works for heartbeat
+        var hb = await SendAgentJsonAsync(HttpMethod.Post, $"/api/agents/{agentId}/heartbeat", apiKey, new { status = "Online", batteryHealth = 92 });
+        Assert.Equal(HttpStatusCode.OK, hb.StatusCode);
+
+        // 3. Re-enrolling same serial without allowReenroll is blocked with 409 Conflict
+        var hijackAttempt = await _client.PostAsJsonAsync("/api/agents/enroll", new
+        {
+            enrollmentToken = enrollToken,
+            serialNumber = "SN-ENROLL-9001"
+        });
+        Assert.Equal(HttpStatusCode.Conflict, hijackAttempt.StatusCode);
+
+        // 4. Revoking the agent immediately blocks its key (401)
+        var revokeResp = await SendAsync(HttpMethod.Post, $"/api/agents/{agentId}/revoke", adminToken);
+        Assert.Equal(HttpStatusCode.OK, revokeResp.StatusCode);
+
+        var blockedHb = await SendAgentJsonAsync(HttpMethod.Post, $"/api/agents/{agentId}/heartbeat", apiKey, new { status = "Online", batteryHealth = 91 });
+        Assert.Equal(HttpStatusCode.Unauthorized, blockedHb.StatusCode);
+
+        // 5. After revocation, the remaining token use can re-enroll the asset with a fresh key
+        var reenroll = await _client.PostAsJsonAsync("/api/agents/enroll", new
+        {
+            enrollmentToken = enrollToken,
+            serialNumber = "SN-ENROLL-9001"
+        });
+        Assert.Equal(HttpStatusCode.OK, reenroll.StatusCode);
+
+        // 6. Token is now exhausted (maxUses = 2)
+        var exhausted = await _client.PostAsJsonAsync("/api/agents/enroll", new
+        {
+            enrollmentToken = enrollToken,
+            serialNumber = "SN-ENROLL-9002"
+        });
+        Assert.Equal(HttpStatusCode.Unauthorized, exhausted.StatusCode);
+        Assert.True(assetId > 0);
+    }
+
+    [Fact]
+    public async Task AssetDetail_ComputedOnlineStatus_ReflectsLastCheckIn()
+    {
+        var adminToken = await LoginTokenAsync("admin_01", "Admin123!");
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var agent = db.WindowsAgents.First(a => a.AgentId == 1);
+            agent.LastCheckIn = DateTime.UtcNow.AddSeconds(-60);
+            await db.SaveChangesAsync();
+        }
+
+        var offlineResp = await SendAsync(HttpMethod.Get, "/api/assets/1002", adminToken);
+        var offlineBody = await offlineResp.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        var offlineAgent = offlineBody.GetProperty("agent");
+        Assert.False(offlineAgent.GetProperty("isOnline").GetBoolean());
+        Assert.Equal("Offline", offlineAgent.GetProperty("status").GetString());
+
+        var hb = await SendAgentJsonAsync(HttpMethod.Post, "/api/agents/1/heartbeat", DbSeeder.DevAgentKey, new { status = "Online", batteryHealth = (int?)null });
+        Assert.Equal(HttpStatusCode.OK, hb.StatusCode);
+
+        var onlineResp = await SendAsync(HttpMethod.Get, "/api/assets/1002", adminToken);
+        var onlineBody = await onlineResp.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        var onlineAgent = onlineBody.GetProperty("agent");
+        Assert.True(onlineAgent.GetProperty("isOnline").GetBoolean());
+        Assert.Equal("Online", onlineAgent.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Heartbeat_ReturnsPendingCommands_AndCompleteIsIdempotent()
+    {
+        var adminToken = await LoginTokenAsync("admin_01", "Admin123!");
+        var stolen = await SendAsync(HttpMethod.Put, "/api/assets/1002/mark-stolen", adminToken);
+        Assert.Equal(HttpStatusCode.OK, stolen.StatusCode);
+
+        var hb = await SendAgentJsonAsync(HttpMethod.Post, "/api/agents/1/heartbeat", DbSeeder.DevAgentKey, new { status = "Online", batteryHealth = (int?)null });
+        Assert.Equal(HttpStatusCode.OK, hb.StatusCode);
+        var hbBody = await hb.Content.ReadFromJsonAsync<JsonElement>(JsonOptions);
+        var commands = hbBody.GetProperty("commands").EnumerateArray().ToList();
+        Assert.NotEmpty(commands);
+        var cmdId = commands[0].GetProperty("commandId").GetInt32();
+
+        int beforeLogs;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            beforeLogs = db.AuditLogs.Count(l => l.AssetId == 1002 && l.ActionType == "LockCommand");
+        }
+
+        var c1 = await SendAgentJsonAsync(HttpMethod.Post, $"/api/agents/1/commands/{cmdId}/complete", DbSeeder.DevAgentKey, new { result = "Locked" });
+        var c2 = await SendAgentJsonAsync(HttpMethod.Post, $"/api/agents/1/commands/{cmdId}/complete", DbSeeder.DevAgentKey, new { result = "Locked" });
+        Assert.Equal(HttpStatusCode.OK, c1.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, c2.StatusCode);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var afterLogs = db.AuditLogs.Count(l => l.AssetId == 1002 && l.ActionType == "LockCommand");
+            Assert.Equal(beforeLogs + 1, afterLogs);
+        }
+
+        await SendJsonAsync(HttpMethod.Put, "/api/assets/1002", adminToken, new { currentStatus = "Active" });
     }
 
     [Fact]
@@ -727,6 +1012,21 @@ public class ApiStabilityTests : IClassFixture<ApiFactory>
     {
         var request = new HttpRequestMessage(method, url);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Content = JsonContent.Create(body);
+        return await _client.SendAsync(request);
+    }
+
+    private async Task<HttpResponseMessage> SendAgentAsync(HttpMethod method, string url, string agentKey)
+    {
+        var request = new HttpRequestMessage(method, url);
+        request.Headers.Add("X-Agent-Key", agentKey);
+        return await _client.SendAsync(request);
+    }
+
+    private async Task<HttpResponseMessage> SendAgentJsonAsync<T>(HttpMethod method, string url, string agentKey, T body)
+    {
+        var request = new HttpRequestMessage(method, url);
+        request.Headers.Add("X-Agent-Key", agentKey);
         request.Content = JsonContent.Create(body);
         return await _client.SendAsync(request);
     }

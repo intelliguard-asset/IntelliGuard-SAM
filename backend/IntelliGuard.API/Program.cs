@@ -3,6 +3,7 @@ using System.Text.Json;
 using IntelliGuard.API.Data;
 using IntelliGuard.API.Endpoints;
 using IntelliGuard.API.Extensions;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
@@ -32,7 +33,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecretKey)),
             RoleClaimType = System.Security.Claims.ClaimTypes.Role
         };
-    });
+    })
+    .AddScheme<AuthenticationSchemeOptions, AgentKeyAuthenticationHandler>(
+        AgentKeyAuthenticationHandler.SchemeName,
+        null);
 
 builder.Services.AddAuthorization(options =>
 {
@@ -101,7 +105,10 @@ using (var scope = app.Services.CreateScope())
     var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     if (context.Database.IsRelational())
         await context.Database.MigrateAsync();
-    await DbSeeder.SeedAsync(context);
+    var seedDemoData = app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing");
+    var initialAdminPassword = builder.Configuration["Admin:InitialPassword"]
+        ?? Environment.GetEnvironmentVariable("ADMIN_INITIAL_PASSWORD");
+    await DbSeeder.SeedAsync(context, seedDemoData, initialAdminPassword);
 }
 
 if (app.Environment.IsDevelopment())
@@ -110,7 +117,8 @@ if (app.Environment.IsDevelopment())
     app.UseCors("DevPolicy");
 }
 
-if (!app.Environment.IsEnvironment("Testing"))
+if (!app.Environment.IsEnvironment("Testing")
+    && builder.Configuration.GetValue<bool>("HTTPS_REDIRECTION_ENABLED"))
 {
     app.UseHttpsRedirection();
 }

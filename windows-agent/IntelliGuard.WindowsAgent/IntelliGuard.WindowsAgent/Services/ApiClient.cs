@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Net;
+using System.Net.Http;
 using System.Text;
-
-using System.Net.Http.Headers;
 using System.Text.Json;
 using IntelliGuard.WindowsAgent.Models;
 
@@ -15,55 +13,24 @@ public class ApiClient
     private readonly string _baseUrl;
     private readonly JsonSerializerOptions _jsonOptions;
 
-    public bool IsAuthenticated => _httpClient.DefaultRequestHeaders.Authorization != null;
-
-    public ApiClient(string baseUrl)
+    public ApiClient(string baseUrl, string apiKey, HttpMessageHandler? handler = null)
     {
-        _baseUrl = baseUrl;
-        _httpClient = new HttpClient();
+        if (string.IsNullOrWhiteSpace(baseUrl))
+            throw new ArgumentException("BaseUrl cannot be empty.", nameof(baseUrl));
+        if (string.IsNullOrWhiteSpace(apiKey))
+            throw new ArgumentException("Agent API key cannot be empty.", nameof(apiKey));
+
+        _baseUrl = baseUrl.TrimEnd('/');
+        _httpClient = handler is null ? new HttpClient() : new HttpClient(handler);
+        _httpClient.Timeout = TimeSpan.FromSeconds(15);
+        _httpClient.DefaultRequestHeaders.Add("X-Agent-Key", apiKey.Trim());
         _jsonOptions = new JsonSerializerOptions
         {
             PropertyNameCaseInsensitive = true
         };
     }
 
-    public async Task<bool> LoginAsync(string username, string password)
-    {
-        var loginData = new
-        {
-            username,
-            password
-        };
-
-        var content = new StringContent(
-            JsonSerializer.Serialize(loginData),
-            Encoding.UTF8,
-            "application/json"
-        );
-
-        var response = await _httpClient.PostAsync($"{_baseUrl}/api/auth/login", content);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            return false;
-        }
-
-        var json = await response.Content.ReadAsStringAsync();
-
-        var loginResult = JsonSerializer.Deserialize<LoginResponse>(json, _jsonOptions);
-
-        if (loginResult == null || string.IsNullOrWhiteSpace(loginResult.Token))
-        {
-            return false;
-        }
-
-        _httpClient.DefaultRequestHeaders.Authorization =
-            new AuthenticationHeaderValue("Bearer", loginResult.Token);
-
-        return true;
-    }
-
-    public async Task<HeartbeatResponse?> SendHeartbeatAsync(int agentId, string status, int batteryHealth)
+    public async Task<HeartbeatResponse?> SendHeartbeatAsync(int agentId, string status, int? batteryHealth)
     {
         var heartbeatData = new
         {
@@ -83,11 +50,7 @@ public class ApiClient
         );
 
         if (!response.IsSuccessStatusCode)
-        {
-            if (response.StatusCode == HttpStatusCode.Unauthorized)
-                _httpClient.DefaultRequestHeaders.Authorization = null;
             return null;
-        }
 
         var json = await response.Content.ReadAsStringAsync();
 
@@ -102,11 +65,7 @@ public class ApiClient
         var response = await _httpClient.GetAsync($"{_baseUrl}/api/agents/{agentId}/commands");
 
         if (!response.IsSuccessStatusCode)
-        {
-            if (response.StatusCode == HttpStatusCode.Unauthorized)
-                _httpClient.DefaultRequestHeaders.Authorization = null;
             return new List<CommandDto>();
-        }
 
         var json = await response.Content.ReadAsStringAsync();
 
@@ -132,9 +91,6 @@ public class ApiClient
             $"{_baseUrl}/api/agents/{agentId}/commands/{commandId}/complete",
             content
         );
-
-        if (response.StatusCode == HttpStatusCode.Unauthorized)
-            _httpClient.DefaultRequestHeaders.Authorization = null;
 
         return response.IsSuccessStatusCode;
     }

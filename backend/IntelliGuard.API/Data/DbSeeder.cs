@@ -1,3 +1,4 @@
+using IntelliGuard.API.Extensions;
 using IntelliGuard.API.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -5,11 +6,37 @@ namespace IntelliGuard.API.Data;
 
 public static class DbSeeder
 {
-    public static async Task SeedAsync(ApplicationDbContext context)
+    // Dev/test key only; never seeded in Production.
+    public const string DevAgentKey = "ig_agt_dev_local_agent_1_key";
+
+    public static async Task SeedAsync(
+        ApplicationDbContext context,
+        bool seedDemoData = false,
+        string? initialAdminPassword = null)
     {
         if (await context.Users.AnyAsync())
         {
             await SyncIdentitySequencesAsync(context);
+            return;
+        }
+
+        if (!seedDemoData)
+        {
+            if (!string.IsNullOrWhiteSpace(initialAdminPassword))
+            {
+                context.Users.Add(new User
+                {
+                    Username = "admin_01",
+                    FullName = "Administrator",
+                    Role = "Administrator",
+                    Email = "admin@intelliguard.com",
+                    PasswordHash = BCrypt.Net.BCrypt.HashPassword(initialAdminPassword),
+                    Department = "IT"
+                });
+                await context.SaveChangesAsync();
+                await SyncIdentitySequencesAsync(context);
+            }
+
             return;
         }
 
@@ -93,7 +120,9 @@ public static class DbSeeder
             AssetId = 1002,
             LastCheckIn = DateTime.UtcNow,
             Status = "Online",
-            Task = null
+            Task = null,
+            TokenHash = AgentKeyHasher.Hash(DevAgentKey),
+            IsRevoked = false
         };
         await context.WindowsAgents.AddAsync(agent);
         await context.SaveChangesAsync();
