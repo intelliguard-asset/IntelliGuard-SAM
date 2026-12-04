@@ -144,17 +144,22 @@ const Header = ({ onLogout }: HeaderProps) => {
                   onPress={() => router.navigate(item.path)}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: isActive }}
-                  style={({ hovered, pressed }) => [
-                    styles.navItem,
-                    isActive && {
-                      backgroundColor: theme.colors.primaryContainer,
-                      borderColor: theme.colors.outline,
-                    },
-                    !isActive && hovered && {
-                      backgroundColor: theme.colors.surfaceVariant,
-                    },
-                    pressed && { opacity: 0.85 },
-                  ]}
+                  style={(state) => {
+                    const hovered =
+                      "hovered" in state && Boolean(state.hovered);
+                    return [
+                      styles.navItem,
+                      isActive && {
+                        backgroundColor: theme.colors.primaryContainer,
+                        borderColor: theme.colors.outline,
+                      },
+                      !isActive &&
+                        hovered && {
+                          backgroundColor: theme.colors.surfaceVariant,
+                        },
+                      state.pressed && { opacity: 0.85 },
+                    ];
+                  }}
                 >
                   <Text
                     variant="labelLarge"
