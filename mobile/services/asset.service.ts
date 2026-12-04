@@ -1,4 +1,8 @@
-import { AssetPayload, BackendAsset } from "@/types/api";
+import type {
+  AssetPayload,
+  BackendAsset,
+  EnrollmentTokenResponse,
+} from "@/types/api";
 import { apiFetch } from "./api.client";
 
 /**
@@ -71,4 +75,25 @@ export async function updateAsset(
 export async function deleteAsset(id: number | string): Promise<boolean> {
   await apiFetch(`/assets/${id}`, { method: "DELETE" });
   return true;
+}
+
+/**
+ * Generates a short-lived enrollment token for onboarding a Windows Agent (Admin only).
+ */
+export async function createEnrollmentToken(
+  ttlMinutes = 60,
+  maxUses = 1,
+  allowReenroll = false
+): Promise<EnrollmentTokenResponse> {
+  return apiFetch<EnrollmentTokenResponse>("/agents/enrollment-tokens", {
+    method: "POST",
+    body: JSON.stringify({ ttlMinutes, maxUses, allowReenroll }),
+  });
+}
+
+/**
+ * Revokes an enrolled Windows Agent's API key (Admin only).
+ */
+export async function revokeAgent(agentId: number): Promise<void> {
+  await apiFetch(`/agents/${agentId}/revoke`, { method: "POST" });
 }

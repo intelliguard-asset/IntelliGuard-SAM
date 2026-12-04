@@ -3,9 +3,9 @@ import { DetailCards } from "@/components/asset-detail/DetailCards";
 import { QRCodeCard } from "@/components/asset-detail/QRCodeCard";
 import { StatusBanner } from "@/components/asset-detail/StatusBanner";
 import { getCurrentUser } from "@/services/api.client";
-import { fetchAssetBySerial } from "@/services/asset.service";
+import { fetchAssetBySerial, revokeAgent } from "@/services/asset.service";
 import { readAssignedUserId } from "@/utils/assetAdapter";
-import { BackendAsset } from "@/types/api";
+import { AgentInfo, BackendAsset } from "@/types/api";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
@@ -24,6 +24,7 @@ export interface AssetDetailView {
   location: string;
   purchaseDate: string;
   warrantyDate: string;
+  agent?: AgentInfo | null;
 }
 
 function normalizeAssetDetail(data: BackendAsset): AssetDetailView {
@@ -46,6 +47,7 @@ function normalizeAssetDetail(data: BackendAsset): AssetDetailView {
     location: data.location || "N/A",
     purchaseDate: data.purchaseDate ? data.purchaseDate.split("T")[0] : "",
     warrantyDate: data.warrantyExpiry ? data.warrantyExpiry.split("T")[0] : "",
+    agent: data.agent ?? null,
   };
 }
 
@@ -60,6 +62,8 @@ export default function AssetInfoScreen() {
   const [loading, setLoading] = useState(true);
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [statusVisible, setStatusVisible] = useState(false);
+  const [revokingAgent, setRevokingAgent] = useState(false);
+  const isAdmin = getCurrentUser()?.role === "Administrator";
 
   const hasLoadedRef = useRef(false);
 
@@ -97,6 +101,18 @@ export default function AssetInfoScreen() {
       router.back();
     } else {
       router.replace("/(tabs)");
+    }
+  };
+
+  const handleRevokeAgent = async (agentId: number) => {
+    try {
+      setRevokingAgent(true);
+      await revokeAgent(agentId);
+      await loadAsset(false);
+    } catch (err) {
+      console.error("Failed to revoke agent:", err);
+    } finally {
+      setRevokingAgent(false);
     }
   };
 
@@ -193,7 +209,12 @@ export default function AssetInfoScreen() {
           onStatusChange={() => setStatusVisible(true)}
         />
 
-        <DetailCards asset={asset} />
+        <DetailCards
+          asset={asset}
+          isAdmin={isAdmin}
+          revokingAgent={revokingAgent}
+          onRevokeAgent={handleRevokeAgent}
+        />
 
         <QRCodeCard serialNumber={asset.serialNumber} />
       </ScrollView>
