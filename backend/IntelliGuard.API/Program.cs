@@ -129,16 +129,30 @@ app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGet("/api/health", async (ApplicationDbContext db) =>
+app.MapGet("/api/health", async (ApplicationDbContext db, IHttpClientFactory httpClientFactory, CancellationToken cancellationToken) =>
 {
+    var ocrHealthy = false;
     try
     {
-        var canConnect = await db.Database.CanConnectAsync();
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(2));
+        var ocrResp = await httpClientFactory.CreateClient("OcrService").GetAsync("/health", cts.Token);
+        ocrHealthy = ocrResp.IsSuccessStatusCode;
+    }
+    catch
+    {
+        ocrHealthy = false;
+    }
+
+    try
+    {
+        var canConnect = await db.Database.CanConnectAsync(cancellationToken);
         return Results.Ok(new
         {
-            status = canConnect ? "healthy" : "degraded",
+            status = canConnect && ocrHealthy ? "healthy" : "degraded",
             message = "IntelliGuard API is running",
             database = canConnect ? "connected" : "disconnected",
+            ocr = ocrHealthy ? "connected" : "disconnected",
             timestamp = DateTime.UtcNow
         });
     }
@@ -149,6 +163,7 @@ app.MapGet("/api/health", async (ApplicationDbContext db) =>
             status = "degraded",
             message = "API is running but database connection failed",
             database = "disconnected",
+            ocr = ocrHealthy ? "connected" : "disconnected",
             timestamp = DateTime.UtcNow
         });
     }
