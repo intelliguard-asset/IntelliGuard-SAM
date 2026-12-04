@@ -1,7 +1,9 @@
+import { ConnectDeviceSection } from "@/components/asset-list/ConnectDeviceSection";
 import { AssignmentSection } from "@/components/asset-list/form-sections/AssignmentSection";
 import { BasicInfoSection } from "@/components/asset-list/form-sections/BasicInfoSection";
 import { WarrantySection } from "@/components/asset-list/form-sections/WarrantySection";
 import { useAssetForm } from "@/hooks/useAssetForm";
+import { getCurrentUser } from "@/services/api.client";
 import { fetchAssetBySerial, updateAsset } from "@/services/asset.service";
 import { readAssignedUserId, sanitizeDate } from "@/utils/assetAdapter";
 import { AssetPayload, AssetStatus } from "@/types/api";
@@ -30,6 +32,9 @@ export default function EditAssetScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [backendAssetId, setBackendAssetId] = useState<number | string | null>(null);
   const [originalStatus, setOriginalStatus] = useState<string>("Active");
+  const [hasActiveAgent, setHasActiveAgent] = useState(false);
+  const [showAgentConnect, setShowAgentConnect] = useState(false);
+  const isAdmin = getCurrentUser()?.role === "Administrator";
 
   const {
     form,
@@ -57,6 +62,7 @@ export default function EditAssetScreen() {
 
       const primaryId = data.assetId ?? data.id ?? data.serialNumber;
       setBackendAssetId(primaryId);
+      setHasActiveAgent(Boolean(data.agent && !data.agent.isRevoked));
 
       // Hydrate form values
       updateField("serialNumber", data.serialNumber || "");
@@ -219,6 +225,22 @@ export default function EditAssetScreen() {
             triggerPicker={triggerPicker}
           />
 
+          {isAdmin &&
+            (showAgentConnect ? (
+              <ConnectDeviceSection allowReenroll={hasActiveAgent} />
+            ) : (
+              <Button
+                mode="outlined"
+                icon="laptop"
+                onPress={() => setShowAgentConnect(true)}
+                style={styles.agentButton}
+              >
+                {hasActiveAgent
+                  ? "Re-enroll Windows Agent"
+                  : "Connect Windows Agent"}
+              </Button>
+            ))}
+
           <View style={styles.bottomActions}>
             <Button
               mode="outlined"
@@ -262,6 +284,7 @@ const styles = StyleSheet.create({
   },
   title: { fontWeight: "bold" },
   scrollContent: { padding: 16, paddingBottom: 60 },
+  agentButton: { marginBottom: 16, borderRadius: 8 },
   bottomActions: {
     flexDirection: "row",
     justifyContent: "space-between",
