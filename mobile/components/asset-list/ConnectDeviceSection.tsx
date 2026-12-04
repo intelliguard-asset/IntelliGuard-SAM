@@ -10,12 +10,18 @@ import {
   useTheme,
 } from "react-native-paper";
 
+interface ConnectDeviceSectionProps {
+  allowReenroll?: boolean;
+}
+
 /**
  * Generates a one-time Windows agent enrollment token on mount and displays
  * the PowerShell install command. Agent enrollment auto-creates the asset if
  * its serial number is not yet registered.
  */
-export function ConnectDeviceSection() {
+export function ConnectDeviceSection({
+  allowReenroll = false,
+}: ConnectDeviceSectionProps) {
   const theme = useTheme();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +37,7 @@ export function ConnectDeviceSection() {
       setError(null);
       setCopied(false);
       setCopyHint(null);
-      const data = await createEnrollmentToken(60, 1, false);
+      const data = await createEnrollmentToken(60, 1, allowReenroll);
       setTokenData(data);
     } catch (err: unknown) {
       setError(
@@ -44,7 +50,7 @@ export function ConnectDeviceSection() {
 
   useEffect(() => {
     generate();
-  }, []);
+  }, [allowReenroll]);
 
   const installCommand = tokenData
     ? `.\\install-agent.ps1 -EnrollmentToken "${tokenData.token}"`
