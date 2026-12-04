@@ -1,7 +1,15 @@
+import { AgentInfo } from "@/types/api";
 import { parseLocalDate } from "@/utils/assetAdapter";
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { Card, Divider, IconButton, Text, useTheme } from "react-native-paper";
+import {
+  Button,
+  Card,
+  Divider,
+  IconButton,
+  Text,
+  useTheme,
+} from "react-native-paper";
 
 interface AssetDetails {
   serialNumber: string;
@@ -12,10 +20,14 @@ interface AssetDetails {
   location: string;
   purchaseDate?: string;
   warrantyDate?: string;
+  agent?: AgentInfo | null;
 }
 
 interface DetailCardsProps {
   asset: AssetDetails;
+  isAdmin?: boolean;
+  revokingAgent?: boolean;
+  onRevokeAgent?: (agentId: number) => void;
 }
 
 type WarrantyState = "no_data" | "invalid" | "expired" | "active";
@@ -99,14 +111,137 @@ const DEVICE_INFO_FIELDS: FieldConfig[] = [
 /**
  * Displays hardware specifications and warranty overview cards for an asset.
  */
-export const DetailCards = ({ asset }: DetailCardsProps) => {
+export const DetailCards = ({
+  asset,
+  isAdmin = false,
+  revokingAgent = false,
+  onRevokeAgent,
+}: DetailCardsProps) => {
   return (
     <View style={styles.container}>
       <DeviceInfoCard asset={asset} />
+      {asset.agent && (
+        <WindowsAgentCard
+          agent={asset.agent}
+          isAdmin={isAdmin}
+          revoking={revokingAgent}
+          onRevoke={onRevokeAgent}
+        />
+      )}
       <WarrantyCard warrantyDate={asset.warrantyDate} />
     </View>
   );
 };
+
+function WindowsAgentCard({
+  agent,
+  isAdmin,
+  revoking,
+  onRevoke,
+}: {
+  agent: AgentInfo;
+  isAdmin: boolean;
+  revoking: boolean;
+  onRevoke?: (agentId: number) => void;
+}) {
+  const theme = useTheme();
+  const isDark = theme.dark;
+
+  const badge = agent.isRevoked
+    ? {
+        label: "Revoked",
+        bg: isDark ? "rgba(220, 38, 38, 0.2)" : "#fee2e2",
+        text: isDark ? "#fca5a5" : "#b91c1c",
+      }
+    : agent.isOnline
+      ? {
+          label: "Online",
+          bg: isDark ? "rgba(22, 163, 74, 0.2)" : "#dcfce7",
+          text: isDark ? "#86efac" : "#15803d",
+        }
+      : {
+          label: "Offline",
+          bg: isDark ? "rgba(107, 114, 128, 0.2)" : "#f3f4f6",
+          text: isDark ? "#9ca3af" : "#4b5563",
+        };
+
+  const formattedCheckIn = agent.lastCheckIn
+    ? new Date(agent.lastCheckIn).toLocaleString()
+    : "Never";
+
+  return (
+    <Card
+      style={[
+        styles.infoCard,
+        {
+          backgroundColor: theme.colors.elevation.level1,
+          borderColor: theme.colors.outlineVariant,
+        },
+      ]}
+      elevation={1}
+    >
+      <Card.Content>
+        <View style={styles.warrantyHeader}>
+          <View>
+            <Text
+              variant="titleMedium"
+              style={[styles.cardTitle, { color: theme.colors.onSurface }]}
+            >
+              Windows Agent
+            </Text>
+            <Text
+              variant="bodySmall"
+              style={{ color: theme.colors.onSurfaceVariant }}
+            >
+              Agent #{agent.agentId}
+            </Text>
+          </View>
+          <View style={[styles.activeBadge, { backgroundColor: badge.bg }]}>
+            <Text style={[styles.badgeText, { color: badge.text }]}>
+              {badge.label}
+            </Text>
+          </View>
+        </View>
+
+        <Divider style={[styles.rowDivider, { marginVertical: 10 }]} />
+
+        <InfoRow
+          icon="clock-outline"
+          label="Last Check-In"
+          value={formattedCheckIn}
+        />
+        <InfoRow
+          icon="desktop-classic"
+          label="Hostname"
+          value={agent.hostname || "N/A"}
+          isLast={!agent.osVersion && (!isAdmin || agent.isRevoked)}
+        />
+        {agent.osVersion && (
+          <InfoRow
+            icon="microsoft-windows"
+            label="OS Version"
+            value={agent.osVersion}
+            isLast={!isAdmin || agent.isRevoked}
+          />
+        )}
+
+        {isAdmin && !agent.isRevoked && onRevoke && (
+          <Button
+            mode="outlined"
+            icon="key-remove"
+            textColor={theme.colors.error}
+            style={{ borderColor: theme.colors.error, marginTop: 12 }}
+            loading={revoking}
+            disabled={revoking}
+            onPress={() => onRevoke(agent.agentId)}
+          >
+            Revoke Agent
+          </Button>
+        )}
+      </Card.Content>
+    </Card>
+  );
+}
 
 /**
  * Card containing itemized device hardware attributes and assignment metadata.

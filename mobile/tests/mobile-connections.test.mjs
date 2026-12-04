@@ -8,6 +8,7 @@ import {
   setAuthToken,
 } from "../services/api.client.ts";
 import { login, logout } from "../services/auth.service.ts";
+import { createEnrollmentToken, revokeAgent } from "../services/asset.service.ts";
 import { fetchUsers, updateUser, clearUserCache } from "../services/user.service.ts";
 import {
   getInitials,
@@ -155,6 +156,44 @@ describe("auth + session + cache integration", () => {
     assert.equal(sentBody.department, null);
     assert.equal("location" in sentBody, true);
     assert.equal(sentBody.location, null);
+
+    setAuthToken(null);
+  });
+
+  it("createEnrollmentToken and revokeAgent call expected agent endpoints", async () => {
+    setAuthToken("admin-jwt");
+    const calls = [];
+
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url: String(url), method: init?.method, body: init?.body });
+      if (String(url).includes("/agents/enrollment-tokens")) {
+        return new Response(
+          JSON.stringify({
+            id: 5,
+            token: "ig_enr_abc",
+            expiresAt: "2026-12-05T00:00:00Z",
+            maxUses: 1,
+            allowReenroll: false,
+          }),
+          { status: 201, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (String(url).includes("/agents/7/revoke")) {
+        return new Response(
+          JSON.stringify({ agentId: 7, isRevoked: true }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    const tokenRes = await createEnrollmentToken(60, 1, false);
+    assert.equal(tokenRes.token, "ig_enr_abc");
+
+    await revokeAgent(7);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].method, "POST");
+    assert.equal(calls[1].method, "POST");
 
     setAuthToken(null);
   });

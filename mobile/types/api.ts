@@ -1,5 +1,24 @@
 export type AssetStatus = "Active" | "Stolen" | "Maintenance";
 
+export interface AgentInfo {
+  agentId: number;
+  lastCheckIn: string;
+  isOnline: boolean;
+  status: string;
+  hostname?: string | null;
+  osVersion?: string | null;
+  agentVersion?: string | null;
+  isRevoked: boolean;
+}
+
+export interface EnrollmentTokenResponse {
+  id: number;
+  token: string;
+  expiresAt: string;
+  maxUses: number;
+  allowReenroll: boolean;
+}
+
 export interface BackendAsset {
   id?: number;
   assetId?: number;
@@ -16,6 +35,7 @@ export interface BackendAsset {
   status?: string;
   purchaseDate?: string;
   warrantyExpiry?: string;
+  agent?: AgentInfo | null;
 }
 
 export interface AssetPayload {
