@@ -1,8 +1,6 @@
 import AssetSearchBar from "@/components/asset-list/AssetSearchBar";
 import AssetTable from "@/components/asset-list/AssetTable";
-import ConnectDeviceModal from "@/components/asset-list/ConnectDeviceModal";
 import ScannerModal from "@/components/asset-list/ScannerModal";
-import { getCurrentUser } from "@/services/api.client";
 import { fetchAssets } from "@/services/asset.service";
 import { normalizeAsset, NormalizedAsset } from "@/utils/assetAdapter";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -57,8 +55,6 @@ export default function AssetListScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState("All");
   const [isScannerVisible, setScannerVisible] = useState(false);
-  const [isConnectVisible, setConnectVisible] = useState(false);
-  const isAdmin = getCurrentUser()?.role === "Administrator";
 
   // Prevents showing the full-screen loading spinner on subsequent tab refocuses
   const hasLoadedRef = useRef(false);
@@ -178,16 +174,6 @@ export default function AssetListScreen() {
               </View>
 
               <View style={styles.headerActions}>
-                {isAdmin && (
-                  <Button
-                    mode="outlined"
-                    icon="laptop"
-                    onPress={() => setConnectVisible(true)}
-                    style={styles.addButton}
-                  >
-                    Connect Device
-                  </Button>
-                )}
                 <Button
                   mode="contained"
                   icon="plus"
@@ -236,11 +222,6 @@ export default function AssetListScreen() {
               visible={isScannerVisible}
               onClose={() => setScannerVisible(false)}
               onScan={handleScanResult}
-            />
-
-            <ConnectDeviceModal
-              visible={isConnectVisible}
-              onClose={() => setConnectVisible(false)}
             />
           </View>
         </View>

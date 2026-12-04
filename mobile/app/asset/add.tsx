@@ -1,8 +1,10 @@
+import { ConnectDeviceSection } from "@/components/asset-list/ConnectDeviceSection";
 import { AssignmentSection } from "@/components/asset-list/form-sections/AssignmentSection";
 import { BasicInfoSection } from "@/components/asset-list/form-sections/BasicInfoSection";
 import { InvoiceSection } from "@/components/asset-list/form-sections/InvoiceSection";
 import { WarrantySection } from "@/components/asset-list/form-sections/WarrantySection";
 import { useAssetForm } from "@/hooks/useAssetForm";
+import { getCurrentUser } from "@/services/api.client";
 import { createAsset } from "@/services/asset.service";
 import { AssetPayload, AssetStatus } from "@/types/api";
 import { sanitizeDate } from "@/utils/assetAdapter";
@@ -16,13 +18,15 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { Button, IconButton, Text, useTheme } from "react-native-paper";
+import { Button, IconButton, SegmentedButtons, Text, useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function AddAssetScreen() {
   const theme = useTheme();
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
+  const isAdmin = getCurrentUser()?.role === "Administrator";
+  const [entryMode, setEntryMode] = useState<"manual" | "device">("manual");
 
   const {
     form,
@@ -118,52 +122,89 @@ export default function AddAssetScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <InvoiceSection
-            image={image}
-            pickImage={pickImage}
-            removeImage={removeImage}
-            isScanning={isScanning}
-            processImage={processImage}
-          />
+          {isAdmin && (
+            <SegmentedButtons
+              value={entryMode}
+              onValueChange={(value) =>
+                setEntryMode(value as "manual" | "device")
+              }
+              style={styles.modeSwitcher}
+              buttons={[
+                {
+                  value: "manual",
+                  label: "Manual / Invoice",
+                  icon: "file-document-edit-outline",
+                },
+                {
+                  value: "device",
+                  label: "Connect Windows Device",
+                  icon: "laptop",
+                },
+              ]}
+            />
+          )}
 
-          <BasicInfoSection
-            form={form}
-            updateField={updateField}
-            isEdit={false}
-          />
+          {isAdmin && entryMode === "device" ? (
+            <>
+              <ConnectDeviceSection />
+              <Button
+                mode="outlined"
+                onPress={handleExit}
+                style={styles.bottomButton}
+              >
+                Done
+              </Button>
+            </>
+          ) : (
+            <>
+              <InvoiceSection
+                image={image}
+                pickImage={pickImage}
+                removeImage={removeImage}
+                isScanning={isScanning}
+                processImage={processImage}
+              />
 
-          <AssignmentSection form={form} updateField={updateField} />
+              <BasicInfoSection
+                form={form}
+                updateField={updateField}
+                isEdit={false}
+              />
 
-          <WarrantySection
-            form={form}
-            updateField={updateField}
-            showPurchasePicker={showPurchasePicker}
-            setShowPurchasePicker={setShowPurchasePicker}
-            showWarrantyPicker={showWarrantyPicker}
-            setShowWarrantyPicker={setShowWarrantyPicker}
-            triggerPicker={triggerPicker}
-          />
+              <AssignmentSection form={form} updateField={updateField} />
 
-          <View style={styles.bottomActions}>
-            <Button
-              mode="outlined"
-              onPress={handleExit}
-              disabled={submitting}
-              style={styles.bottomButton}
-            >
-              Cancel
-            </Button>
-            <Button
-              mode="contained"
-              icon="plus-box"
-              disabled={!isFormValid || submitting}
-              loading={submitting}
-              onPress={handleCreate}
-              style={styles.bottomButton}
-            >
-              {submitting ? "Creating..." : "Create Asset"}
-            </Button>
-          </View>
+              <WarrantySection
+                form={form}
+                updateField={updateField}
+                showPurchasePicker={showPurchasePicker}
+                setShowPurchasePicker={setShowPurchasePicker}
+                showWarrantyPicker={showWarrantyPicker}
+                setShowWarrantyPicker={setShowWarrantyPicker}
+                triggerPicker={triggerPicker}
+              />
+
+              <View style={styles.bottomActions}>
+                <Button
+                  mode="outlined"
+                  onPress={handleExit}
+                  disabled={submitting}
+                  style={styles.bottomButton}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  mode="contained"
+                  icon="plus-box"
+                  disabled={!isFormValid || submitting}
+                  loading={submitting}
+                  onPress={handleCreate}
+                  style={styles.bottomButton}
+                >
+                  {submitting ? "Creating..." : "Create Asset"}
+                </Button>
+              </View>
+            </>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -189,6 +230,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 16,
     paddingBottom: 40,
+  },
+  modeSwitcher: {
+    marginBottom: 16,
   },
   bottomActions: {
     flexDirection: "row",

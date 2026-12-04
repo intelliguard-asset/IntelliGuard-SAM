@@ -25,6 +25,7 @@ services:
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
       ConnectionStrings__DefaultConnection: Host=db;Database=intelliguard;Username=postgres;Password=${POSTGRES_PASSWORD};Port=5432
       Jwt__SecretKey: ${JWT_SECRET}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
     ports:
       - "8080:8080"
     healthcheck:
