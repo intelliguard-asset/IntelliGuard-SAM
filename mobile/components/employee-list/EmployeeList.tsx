@@ -1,7 +1,8 @@
+import { LAYOUT } from "@/constants/theme";
 import { UserSummary } from "@/types/api";
 import { getInitials } from "@/utils/assetAdapter";
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { Avatar, Card, IconButton, Text, useTheme } from "react-native-paper";
 
 interface EmployeeListProps {
@@ -14,6 +15,8 @@ export default function EmployeeList({
   onEmployeePress,
 }: EmployeeListProps) {
   const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const isWide = width >= LAYOUT.DESKTOP_BREAKPOINT;
 
   if (employees.length === 0) {
     return (
@@ -43,7 +46,7 @@ export default function EmployeeList({
   }
 
   return (
-    <View style={styles.listContainer}>
+    <View style={[styles.listContainer, isWide && styles.listGridWide]}>
       {employees.map((employee) => (
         <Card
           key={employee.userId}
@@ -51,6 +54,7 @@ export default function EmployeeList({
           onPress={() => onEmployeePress(employee.userId)}
           style={[
             styles.card,
+            isWide && styles.cardWide,
             {
               backgroundColor: theme.colors.surface,
               borderColor: theme.colors.outlineVariant,
@@ -134,8 +138,15 @@ const styles = StyleSheet.create({
   listContainer: {
     gap: 12,
   },
+  listGridWide: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
   card: {
     borderRadius: 12,
+  },
+  cardWide: {
+    width: "49%",
   },
   cardContent: {
     flexDirection: "row",

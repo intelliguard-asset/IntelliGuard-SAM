@@ -1,5 +1,12 @@
+import { LAYOUT } from "@/constants/theme";
 import React from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import {
+  Platform,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Surface, Text, TouchableRipple, useTheme } from "react-native-paper";
 
 export interface TableAssetItem {
@@ -35,16 +42,24 @@ interface TableColumnConfig {
   key: keyof TableAssetItem;
   label: string;
   width: number;
+  flex: number;
 }
 
 const TABLE_COLUMNS: TableColumnConfig[] = [
-  { key: "serialNumber", label: "Serial Number", width: COLUMN_WIDTHS.serial },
-  { key: "model", label: "Model", width: COLUMN_WIDTHS.model },
-  { key: "assignedTo", label: "Assigned To", width: COLUMN_WIDTHS.assigned },
-  { key: "department", label: "Department", width: COLUMN_WIDTHS.department },
-  { key: "location", label: "Location", width: COLUMN_WIDTHS.location },
-  { key: "status", label: "Status", width: COLUMN_WIDTHS.status },
+  { key: "serialNumber", label: "Serial Number", width: COLUMN_WIDTHS.serial, flex: 1.2 },
+  { key: "model", label: "Model", width: COLUMN_WIDTHS.model, flex: 1.6 },
+  { key: "assignedTo", label: "Assigned To", width: COLUMN_WIDTHS.assigned, flex: 1.3 },
+  { key: "department", label: "Department", width: COLUMN_WIDTHS.department, flex: 1.1 },
+  { key: "location", label: "Location", width: COLUMN_WIDTHS.location, flex: 1.1 },
+  { key: "status", label: "Status", width: COLUMN_WIDTHS.status, flex: 0.9 },
 ];
+
+const MONOSPACE_FONT = Platform.select({
+  ios: "Menlo",
+  android: "monospace",
+  web: '"DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace',
+  default: "monospace",
+});
 
 /**
  * Resolves color palette tokens for asset status pills based on current theme.
@@ -117,66 +132,82 @@ function resolveStatusColors(
  */
 export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
   const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const isWide = width >= LAYOUT.WIDE_BREAKPOINT;
+
+  const getColumnSizing = (column: TableColumnConfig) =>
+    isWide ? { flex: column.flex, minWidth: 0 } : { width: column.width };
+
+  const tableContent = (
+    <View style={[styles.contentWrapper, isWide && styles.contentWrapperWide]}>
+      {/* Table Header Row */}
+      <View
+        style={[
+          styles.tableRow,
+          styles.tableHeader,
+          {
+            borderBottomColor: theme.colors.outlineVariant,
+            backgroundColor: theme.dark
+              ? "rgba(255, 255, 255, 0.03)"
+              : "rgba(0, 0, 0, 0.02)",
+          },
+        ]}
+      >
+        {TABLE_COLUMNS.map((column) => (
+          <Text
+            key={column.key}
+            numberOfLines={1}
+            style={[
+              styles.cell,
+              styles.headerCell,
+              getColumnSizing(column),
+              { color: theme.colors.onSurfaceVariant },
+            ]}
+          >
+            {column.label}
+          </Text>
+        ))}
+      </View>
+
+      {/* Table Data Rows or Empty Fallback */}
+      {assets.length === 0 ? (
+        <EmptyTableState />
+      ) : (
+        assets.map((item) => (
+          <AssetTableRow
+            key={item.serialNumber}
+            item={item}
+            isWide={isWide}
+            onPress={() => onAssetPress(item.serialNumber)}
+          />
+        ))
+      )}
+    </View>
+  );
 
   return (
     <Surface
       style={[
         styles.tableContainer,
-        { backgroundColor: theme.colors.elevation.level1 },
+        {
+          backgroundColor: theme.colors.surface,
+          borderColor: theme.colors.outlineVariant,
+        },
       ]}
       elevation={1}
     >
       <View style={styles.tableInner}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={true}
-          contentContainerStyle={styles.scrollContent}
-        >
-          <View style={styles.contentWrapper}>
-            {/* Table Header Row */}
-            <View
-              style={[
-                styles.tableRow,
-                styles.tableHeader,
-                {
-                  borderBottomColor: theme.colors.outlineVariant,
-                  backgroundColor: theme.dark
-                    ? "rgba(255, 255, 255, 0.04)"
-                    : "rgba(0, 0, 0, 0.02)",
-                },
-              ]}
-            >
-              {TABLE_COLUMNS.map((column) => (
-                <Text
-                  key={column.key}
-                  style={[
-                    styles.cell,
-                    styles.headerCell,
-                    {
-                      width: column.width,
-                      color: theme.colors.onSurfaceVariant,
-                    },
-                  ]}
-                >
-                  {column.label}
-                </Text>
-              ))}
-            </View>
-
-            {/* Table Data Rows or Empty Fallback */}
-            {assets.length === 0 ? (
-              <EmptyTableState />
-            ) : (
-              assets.map((item) => (
-                <AssetTableRow
-                  key={item.serialNumber}
-                  item={item}
-                  onPress={() => onAssetPress(item.serialNumber)}
-                />
-              ))
-            )}
-          </View>
-        </ScrollView>
+        {isWide ? (
+          tableContent
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={true}
+            contentContainerStyle={styles.scrollContent}
+          >
+            {tableContent}
+          </ScrollView>
+        )}
       </View>
     </Surface>
   );
@@ -187,12 +218,16 @@ export default function AssetTable({ assets, onAssetPress }: AssetTableProps) {
  */
 function AssetTableRow({
   item,
+  isWide,
   onPress,
 }: {
   item: TableAssetItem;
+  isWide: boolean;
   onPress: () => void;
 }) {
   const theme = useTheme();
+  const colStyle = (col: TableColumnConfig) =>
+    isWide ? { flex: col.flex, minWidth: 0 } : { width: col.width };
 
   return (
     <TouchableRipple
@@ -202,13 +237,14 @@ function AssetTableRow({
         { borderBottomColor: theme.colors.outlineVariant },
       ]}
     >
-      <View style={styles.rowInner}>
+      <View style={[styles.rowInner, isWide && styles.rowInnerWide]}>
         <Text
           numberOfLines={1}
           style={[
             styles.cell,
             styles.serialText,
-            { width: COLUMN_WIDTHS.serial, color: theme.colors.onSurface },
+            colStyle(TABLE_COLUMNS[0]),
+            { color: theme.colors.primary, fontFamily: MONOSPACE_FONT },
           ]}
         >
           {item.serialNumber}
@@ -217,7 +253,8 @@ function AssetTableRow({
           numberOfLines={1}
           style={[
             styles.cell,
-            { width: COLUMN_WIDTHS.model, color: theme.colors.onSurface },
+            colStyle(TABLE_COLUMNS[1]),
+            { color: theme.colors.onSurface },
           ]}
         >
           {item.model}
@@ -226,7 +263,8 @@ function AssetTableRow({
           numberOfLines={1}
           style={[
             styles.cell,
-            { width: COLUMN_WIDTHS.assigned, color: theme.colors.onSurface },
+            colStyle(TABLE_COLUMNS[2]),
+            { color: theme.colors.onSurface },
           ]}
         >
           {item.assignedTo}
@@ -235,7 +273,8 @@ function AssetTableRow({
           numberOfLines={1}
           style={[
             styles.cell,
-            { width: COLUMN_WIDTHS.department, color: theme.colors.onSurface },
+            colStyle(TABLE_COLUMNS[3]),
+            { color: theme.colors.onSurfaceVariant },
           ]}
         >
           {item.department}
@@ -244,12 +283,13 @@ function AssetTableRow({
           numberOfLines={1}
           style={[
             styles.cell,
-            { width: COLUMN_WIDTHS.location, color: theme.colors.onSurface },
+            colStyle(TABLE_COLUMNS[4]),
+            { color: theme.colors.onSurfaceVariant },
           ]}
         >
           {item.location}
         </Text>
-        <View style={[{ width: COLUMN_WIDTHS.status }, styles.statusBadge]}>
+        <View style={[colStyle(TABLE_COLUMNS[5]), styles.statusBadge]}>
           <StatusBadge status={item.status} />
         </View>
       </View>
@@ -271,6 +311,7 @@ function StatusBadge({ status }: { status: string }) {
 
   return (
     <View style={[styles.badge, { backgroundColor: colors.bg }]}>
+      <View style={[styles.badgeDot, { backgroundColor: colors.text }]} />
       <Text style={[styles.badgeText, { color: colors.text }]}>{status}</Text>
     </View>
   );
@@ -297,6 +338,7 @@ function EmptyTableState() {
 const styles = StyleSheet.create({
   tableContainer: {
     borderRadius: 12,
+    borderWidth: StyleSheet.hairlineWidth,
     width: "100%",
   },
   tableInner: {
@@ -310,6 +352,9 @@ const styles = StyleSheet.create({
   contentWrapper: {
     minWidth: "100%",
   },
+  contentWrapperWide: {
+    width: "100%",
+  },
   tableRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -320,32 +365,43 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 14,
   },
+  rowInnerWide: {
+    width: "100%",
+  },
   tableHeader: {
     paddingVertical: 12,
   },
   cell: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     fontSize: 14,
   },
   headerCell: {
-    fontWeight: "bold",
+    fontWeight: "700",
     fontSize: 12,
     textTransform: "uppercase",
     letterSpacing: 0.5,
   },
   serialText: {
     fontWeight: "600",
+    fontSize: 13,
   },
   statusBadge: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     alignItems: "flex-start",
   },
   badge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 6,
-    alignItems: "center",
     justifyContent: "center",
+  },
+  badgeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   badgeText: {
     fontSize: 12,

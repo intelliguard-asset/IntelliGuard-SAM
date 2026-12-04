@@ -1,5 +1,6 @@
 import { EmployeeActionDialogs } from "@/components/employee-detail/EmployeeActionDialogs";
 import { EmployeeDetailCards } from "@/components/employee-detail/EmployeeDetailCards";
+import { LAYOUT } from "@/constants/theme";
 import { getCurrentUser } from "@/services/api.client";
 import { fetchAssets } from "@/services/asset.service";
 import { fetchUserById } from "@/services/user.service";
@@ -121,50 +122,59 @@ export default function EmployeeInfoScreen() {
         { backgroundColor: theme.colors.background },
       ]}
     >
-      <View style={styles.header}>
-        <IconButton icon="arrow-left" size={24} onPress={handleBack} />
-        <Text
-          variant="headlineSmall"
-          style={[styles.headerTitle, { color: theme.colors.onSurface }]}
-        >
-          Employee Details
-        </Text>
+      <View
+        style={[
+          styles.header,
+          { borderBottomColor: theme.colors.outlineVariant },
+        ]}
+      >
+        <View style={styles.headerInner}>
+          <IconButton icon="arrow-left" size={24} onPress={handleBack} />
+          <Text
+            variant="headlineSmall"
+            style={[styles.headerTitle, { color: theme.colors.onSurface }]}
+          >
+            Employee Details
+          </Text>
+        </View>
       </View>
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.actionRow}>
-          <Button
-            mode="outlined"
-            icon="pencil"
-            onPress={() =>
-              router.push({
-                pathname: "/employee/edit",
-                params: { id: String(employee.userId) },
-              })
-            }
-          >
-            Edit
-          </Button>
-          {getCurrentUser()?.role === "Administrator" && (
+        <View style={styles.contentContainer}>
+          <View style={styles.actionRow}>
             <Button
               mode="outlined"
-              icon="delete"
-              textColor={theme.colors.error}
-              style={{ borderColor: theme.colors.error }}
-              onPress={() => setDeleteVisible(true)}
+              icon="pencil"
+              onPress={() =>
+                router.push({
+                  pathname: "/employee/edit",
+                  params: { id: String(employee.userId) },
+                })
+              }
             >
-              Delete
+              Edit
             </Button>
-          )}
-        </View>
+            {getCurrentUser()?.role === "Administrator" && (
+              <Button
+                mode="outlined"
+                icon="delete"
+                textColor={theme.colors.error}
+                style={{ borderColor: theme.colors.error }}
+                onPress={() => setDeleteVisible(true)}
+              >
+                Delete
+              </Button>
+            )}
+          </View>
 
-        <EmployeeDetailCards
-          employee={employee}
-          assignedAssets={assignedAssets}
-        />
+          <EmployeeDetailCards
+            employee={employee}
+            assignedAssets={assignedAssets}
+          />
+        </View>
       </ScrollView>
 
       <EmployeeActionDialogs
@@ -187,10 +197,16 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   header: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 4,
+  },
+  headerInner: {
+    width: "100%",
+    maxWidth: LAYOUT.DETAIL_MAX_WIDTH,
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 8,
-    paddingBottom: 4,
   },
   headerTitle: {
     fontWeight: "bold",
@@ -198,6 +214,11 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 16,
     paddingBottom: 60,
+  },
+  contentContainer: {
+    width: "100%",
+    maxWidth: LAYOUT.DETAIL_MAX_WIDTH,
+    alignSelf: "center",
   },
   actionRow: {
     flexDirection: "row",

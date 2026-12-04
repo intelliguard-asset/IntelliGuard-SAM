@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import { Avatar, Card, Text, useTheme } from "react-native-paper";
 
 interface StatCardProps {
@@ -9,6 +9,7 @@ interface StatCardProps {
   iconColor?: string;
   bgColor?: string;
   onPress?: () => void;
+  style?: StyleProp<ViewStyle>;
 }
 
 /**
@@ -22,6 +23,7 @@ const StatCard = ({
   iconColor,
   bgColor,
   onPress,
+  style,
 }: StatCardProps) => {
   const theme = useTheme();
 
@@ -39,9 +41,10 @@ const StatCard = ({
       style={[
         styles.card,
         {
-          backgroundColor: theme.colors.elevation.level1,
+          backgroundColor: theme.colors.surface,
           borderColor: theme.colors.outlineVariant,
         },
+        style,
       ]}
     >
       <Card.Content style={styles.content}>
@@ -75,30 +78,31 @@ const StatCard = ({
 
 const styles = StyleSheet.create({
   card: {
-    marginBottom: 16,
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth,
   },
   content: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 18,
+    paddingVertical: 20,
+    paddingHorizontal: 18,
   },
   textSection: {
     flex: 1,
     marginRight: 12,
   },
   label: {
-    marginBottom: 4,
+    marginBottom: 6,
     textTransform: "uppercase",
-    letterSpacing: 0.5,
+    letterSpacing: 0.6,
   },
   value: {
-    fontWeight: "bold",
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
   },
   iconContainer: {
-    borderRadius: 24,
+    borderRadius: 12,
   },
 });
 

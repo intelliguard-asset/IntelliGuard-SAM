@@ -27,7 +27,10 @@ export default function EmployeeSearchBar({
         onChangeText={setSearchQuery}
         style={[
           styles.searchBar,
-          { backgroundColor: theme.colors.elevation.level2 },
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.outlineVariant,
+          },
         ]}
       />
 
@@ -56,6 +59,7 @@ export default function EmployeeSearchBar({
 const styles = StyleSheet.create({
   searchBar: {
     borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
     marginBottom: 12,
   },
   chipRow: {

@@ -107,9 +107,12 @@ export default function LoginScreen() {
         <Surface
           style={[
             styles.loginCard,
-            { backgroundColor: theme.colors.elevation.level1 },
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.outlineVariant,
+            },
           ]}
-          elevation={2}
+          elevation={1}
         >
           {/* Brand Logo & Header */}
           <View style={styles.logoContainer}>
@@ -261,9 +264,13 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   loginCard: {
-    borderRadius: 28,
-    paddingHorizontal: 24,
-    paddingVertical: 28,
+    width: "100%",
+    maxWidth: 440,
+    alignSelf: "center",
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 28,
+    paddingVertical: 32,
   },
   logoContainer: {
     alignItems: "center",

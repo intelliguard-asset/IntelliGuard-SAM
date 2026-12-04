@@ -3,6 +3,7 @@ import { AssignmentSection } from "@/components/asset-list/form-sections/Assignm
 import { BasicInfoSection } from "@/components/asset-list/form-sections/BasicInfoSection";
 import { InvoiceSection } from "@/components/asset-list/form-sections/InvoiceSection";
 import { WarrantySection } from "@/components/asset-list/form-sections/WarrantySection";
+import { LAYOUT } from "@/constants/theme";
 import { useAssetForm } from "@/hooks/useAssetForm";
 import { getCurrentUser } from "@/services/api.client";
 import { createAsset } from "@/services/asset.service";
@@ -99,21 +100,28 @@ export default function AddAssetScreen() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={styles.keyboardContainer}
       >
-        <View style={styles.subHeader}>
-          <IconButton icon="arrow-left" size={24} onPress={handleExit} />
-          <View>
-            <Text
-              variant="headlineSmall"
-              style={[styles.title, { color: theme.colors.onSurface }]}
-            >
-              Add New Asset
-            </Text>
-            <Text
-              variant="bodySmall"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              Register a new asset in the system
-            </Text>
+        <View
+          style={[
+            styles.subHeader,
+            { borderBottomColor: theme.colors.outlineVariant },
+          ]}
+        >
+          <View style={styles.subHeaderInner}>
+            <IconButton icon="arrow-left" size={24} onPress={handleExit} />
+            <View>
+              <Text
+                variant="headlineSmall"
+                style={[styles.title, { color: theme.colors.onSurface }]}
+              >
+                Add New Asset
+              </Text>
+              <Text
+                variant="bodySmall"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
+                Register a new asset in the system
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -122,6 +130,7 @@ export default function AddAssetScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          <View style={styles.formContainer}>
           {isAdmin && (
             <SegmentedButtons
               value={entryMode}
@@ -205,6 +214,7 @@ export default function AddAssetScreen() {
               </View>
             </>
           )}
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -219,9 +229,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   subHeader: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 8,
+  },
+  subHeaderInner: {
+    width: "100%",
+    maxWidth: LAYOUT.FORM_MAX_WIDTH,
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 12,
     paddingHorizontal: 8,
   },
   title: {
@@ -230,6 +246,11 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: 16,
     paddingBottom: 40,
+  },
+  formContainer: {
+    width: "100%",
+    maxWidth: LAYOUT.FORM_MAX_WIDTH,
+    alignSelf: "center",
   },
   modeSwitcher: {
     marginBottom: 16,

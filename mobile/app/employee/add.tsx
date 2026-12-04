@@ -1,3 +1,4 @@
+import { LAYOUT } from "@/constants/theme";
 import { createUser } from "@/services/user.service";
 import { UserPayload } from "@/types/api";
 import { useRouter } from "expo-router";
@@ -82,21 +83,28 @@ export default function AddEmployeeScreen() {
         style={styles.keyboardContainer}
       >
         {/* Sub-Header */}
-        <View style={styles.subHeader}>
-          <IconButton icon="arrow-left" size={24} onPress={handleExit} />
-          <View>
-            <Text
-              variant="headlineSmall"
-              style={[styles.title, { color: theme.colors.onSurface }]}
-            >
-              Add New Employee
-            </Text>
-            <Text
-              variant="bodySmall"
-              style={{ color: theme.colors.onSurfaceVariant }}
-            >
-              Register a new employee in the directory
-            </Text>
+        <View
+          style={[
+            styles.subHeader,
+            { borderBottomColor: theme.colors.outlineVariant },
+          ]}
+        >
+          <View style={styles.subHeaderInner}>
+            <IconButton icon="arrow-left" size={24} onPress={handleExit} />
+            <View>
+              <Text
+                variant="headlineSmall"
+                style={[styles.title, { color: theme.colors.onSurface }]}
+              >
+                Add New Employee
+              </Text>
+              <Text
+                variant="bodySmall"
+                style={{ color: theme.colors.onSurfaceVariant }}
+              >
+                Register a new employee in the directory
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -225,9 +233,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   subHeader: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 8,
+  },
+  subHeaderInner: {
+    width: "100%",
+    maxWidth: LAYOUT.FORM_MAX_WIDTH,
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 12,
     paddingHorizontal: 8,
   },
   title: {
