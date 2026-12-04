@@ -1,6 +1,7 @@
-﻿using Microsoft.Extensions.Logging;
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using Microsoft.Extensions.Logging;
 
 namespace IntelliGuard.WindowsAgent.Services.Commands
 {
@@ -13,12 +14,9 @@ namespace IntelliGuard.WindowsAgent.Services.Commands
             _logger = logger;
         }
 
-        // Gets the session ID of the user currently logged into
-        // the physical/console session.
         [DllImport("kernel32.dll")]
         private static extern uint WTSGetActiveConsoleSessionId();
 
-        // Disconnects the specified Windows session.
         [DllImport("wtsapi32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool WTSDisconnectSession(
@@ -27,57 +25,105 @@ namespace IntelliGuard.WindowsAgent.Services.Commands
             bool wait
         );
 
+        [DllImport("wtsapi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool WTSEnumerateSessions(
+            IntPtr hServer,
+            int reserved,
+            int version,
+            out IntPtr ppSessionInfo,
+            out int pCount
+        );
+
+        [DllImport("wtsapi32.dll")]
+        private static extern void WTSFreeMemory(IntPtr pMemory);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct WTS_SESSION_INFO
+        {
+            public uint SessionID;
+            public IntPtr pWinStationName;
+            public WTS_CONNECTSTATE_CLASS State;
+        }
+
+        private enum WTS_CONNECTSTATE_CLASS
+        {
+            WTSActive = 0,
+            WTSConnected = 1,
+            WTSConnectQuery = 2,
+            WTSShadow = 3,
+            WTSDisconnected = 4,
+            WTSIdle = 5,
+            WTSListen = 6,
+            WTSReset = 7,
+            WTSDown = 8,
+            WTSInit = 9
+        }
+
         private static readonly IntPtr WTS_CURRENT_SERVER_HANDLE = IntPtr.Zero;
 
-        public bool Execute()
+        public virtual bool Execute()
         {
-            _logger.LogInformation(
-                "Executing Windows lock command..."
-            );
+            _logger.LogInformation("Executing Windows lock command across all active/connected sessions...");
 
-            uint sessionId = WTSGetActiveConsoleSessionId();
-
-            // 0xFFFFFFFF means Windows could not identify
-            // an active console session.
-            if (sessionId == 0xFFFFFFFF)
+            var sessionIds = GetLockableSessionIds();
+            if (sessionIds.Count == 0)
             {
-                _logger.LogError(
-                    "No active Windows console session was found."
-                );
-
-                return false;
+                uint consoleSession = WTSGetActiveConsoleSessionId();
+                if (consoleSession == 0xFFFFFFFF)
+                {
+                    _logger.LogInformation("No active or connected Windows user sessions to lock.");
+                    return true;
+                }
+                sessionIds.Add(consoleSession);
             }
 
-            _logger.LogInformation(
-                "Active Windows session found: {SessionId}",
-                sessionId
-            );
-
-            bool success = WTSDisconnectSession(
-                WTS_CURRENT_SERVER_HANDLE,
-                sessionId,
-                false
-            );
-
-            if (success)
+            var allSucceeded = true;
+            foreach (var sessionId in sessionIds)
             {
-                _logger.LogInformation(
-                    "Windows session {SessionId} was locked/disconnected successfully.",
-                    sessionId
-                );
-
-                return true;
+                if (WTSDisconnectSession(WTS_CURRENT_SERVER_HANDLE, sessionId, false))
+                {
+                    _logger.LogInformation("Disconnected Windows session {SessionId}.", sessionId);
+                }
+                else
+                {
+                    allSucceeded = false;
+                    _logger.LogError(
+                        "Failed to disconnect Windows session {SessionId}. Error code: {ErrorCode}",
+                        sessionId,
+                        Marshal.GetLastWin32Error());
+                }
             }
 
-            int errorCode = Marshal.GetLastWin32Error();
+            return allSucceeded;
+        }
 
-            _logger.LogError(
-                "Failed to lock Windows session {SessionId}. Error code: {ErrorCode}",
-                sessionId,
-                errorCode
-            );
+        private static List<uint> GetLockableSessionIds()
+        {
+            var result = new List<uint>();
+            if (!WTSEnumerateSessions(WTS_CURRENT_SERVER_HANDLE, 0, 1, out var buffer, out var count))
+                return result;
 
-            return false;
+            try
+            {
+                var stride = Marshal.SizeOf<WTS_SESSION_INFO>();
+                for (var i = 0; i < count; i++)
+                {
+                    var info = Marshal.PtrToStructure<WTS_SESSION_INFO>(IntPtr.Add(buffer, i * stride));
+                    if (info.SessionID != 0 &&
+                        (info.State == WTS_CONNECTSTATE_CLASS.WTSActive ||
+                         info.State == WTS_CONNECTSTATE_CLASS.WTSConnected))
+                    {
+                        result.Add(info.SessionID);
+                    }
+                }
+            }
+            finally
+            {
+                WTSFreeMemory(buffer);
+            }
+
+            return result;
         }
     }
 }

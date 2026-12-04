@@ -1,4 +1,4 @@
-﻿
+
 using System;
 using System.IO;
 using System.Security.AccessControl;
@@ -24,14 +24,17 @@ namespace IntelliGuard.WindowsAgent.Services
             }
         }
 
-        public LockdownState()
+        public string DirectoryPath { get; }
+
+        public LockdownState(string? directoryOverride = null)
         {
-            var directory = Path.Combine(
+            var directory = directoryOverride ?? Path.Combine(
                 Environment.GetFolderPath(
                     Environment.SpecialFolder.CommonApplicationData),
                 "IntelliGuard",
                 "Agent"
             );
+            DirectoryPath = directory;
 
             Directory.CreateDirectory(directory);
 
@@ -113,6 +116,10 @@ namespace IntelliGuard.WindowsAgent.Services
             else if (string.Equals(
                 assetStatus,
                 "Active",
+                StringComparison.OrdinalIgnoreCase)
+                || string.Equals(
+                assetStatus,
+                "Maintenance",
                 StringComparison.OrdinalIgnoreCase))
             {
                 newLockedState = false;

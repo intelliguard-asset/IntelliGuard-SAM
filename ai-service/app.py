@@ -1,4 +1,5 @@
 
+import asyncio
 import os
 import re
 import shutil
@@ -8,6 +9,7 @@ from pathlib import Path
 from typing import Optional
 
 import cv2
+cv2.setNumThreads(1)
 import numpy as np
 import pytesseract
 import uvicorn
@@ -59,6 +61,8 @@ configure_tesseract()
 # OCR upload safety limits
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_IMAGE_PIXELS = 25_000_000
+MAX_OCR_CONCURRENCY = max(1, int(os.getenv("MAX_OCR_CONCURRENCY", "2")))
+ocr_semaphore = asyncio.Semaphore(MAX_OCR_CONCURRENCY)
 
 SUPPORTED_IMAGE_FORMATS = {
     "JPEG",
@@ -855,9 +859,21 @@ async def ocr(
                 detail="Image exceeds the 10 MB upload limit.",
             )
 
-        result = process_uploaded_image(
-            image.file,
-        )
+        try:
+            await asyncio.wait_for(ocr_semaphore.acquire(), timeout=15.0)
+        except asyncio.TimeoutError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="OCR service is busy. Please retry shortly.",
+            ) from exc
+
+        try:
+            result = await asyncio.to_thread(
+                process_uploaded_image,
+                image.file,
+            )
+        finally:
+            ocr_semaphore.release()
 
         return result
 
