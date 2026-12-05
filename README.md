@@ -10,7 +10,7 @@
 
 Self-hosted IT asset manager for tracking hardware with QR codes, scanning receipts with OCR, and locking stolen Windows PCs.
 
-[![CI status](https://github.com/ngdtam/IntelliGuard-SAM/actions/workflows/ci.yml/badge.svg)](https://github.com/ngdtam/IntelliGuard-SAM/actions/workflows/ci.yml)
+[![CI status](https://github.com/intelliguard-asset/IntelliGuard-SAM/actions/workflows/ci.yml/badge.svg)](https://github.com/intelliguard-asset/IntelliGuard-SAM/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-022f35.svg)](LICENSE)
 
 ## Architecture
